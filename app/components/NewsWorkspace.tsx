@@ -19,7 +19,7 @@ export default function NewsWorkspace(){
  const summary=(item:Item)=>(item.description||'').replace(/^(?:中文|英文|原文)摘要：/,'');
  const href=(item:Item)=>item.sourceUrl||item.url;
  const tag=(item:Item)=><span className="src"><b className={item.source==='Valve'?'valve':''}>{item.source==='Valve'?t('Valve update','Valve 官方'):'HLTV'}</b><time>{date(item.publishedAt,true)}</time></span>;
- return <div className="shell"><SiteHeader activeHref="/news" onRefresh={resource.refresh} refreshing={resource.loading} refreshLabel={t('Refresh news','刷新动态')}/><main className="page">
+ return <div className="shell sec-news"><SiteHeader activeHref="/news" onRefresh={resource.refresh} refreshing={resource.loading} refreshLabel={t('Refresh news','刷新动态')}/><main className="page">
   <div className="head"><div className="head-title"><h1>{t('News','动态')}</h1><div className="head-meta"><span>{t('HLTV and official Valve announcements','HLTV 与 Valve 官方公告')}</span></div></div>
    <div className="seg" role="group" aria-label={t('News source','动态来源')}>{['all',...SOURCES].map(value=><button type="button" key={value} aria-pressed={source===value} onClick={()=>{setSource(value);setLimit(15);}}>{value==='all'?t('All','全部'):value}<small>{value==='all'?items.length:items.filter(item=>item.source===value).length}</small></button>)}</div></div>
   {resource.loading&&!items.length?<div className="panel"><Notice loading>{t('Loading news','读取动态')}</Notice></div>

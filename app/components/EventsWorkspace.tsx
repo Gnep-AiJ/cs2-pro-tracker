@@ -54,22 +54,22 @@ export default function EventsWorkspace() {
   const compare=(p:EventPlayer)=>{setComparePlayer(p.id);switchSection('compare');};
   const searchBox=<label className="field"><Search size={16}/><input type="search" value={query} maxLength={40} onChange={e=>setQuery(e.target.value)} placeholder={t('Find a team','搜索战队')} aria-label={t('Search','搜索')}/>{query&&<button type="button" aria-label={t('Clear search','清空搜索')} onClick={()=>setQuery('')}><X size={14}/></button>}</label>;
   const teams=[...new Set(feed.details.players.map(p=>p.team))];
-  return <div className="shell"><SiteHeader activeHref="/matches" onRefresh={resource.refresh} refreshing={resource.loading} refreshLabel={t('Refresh events','刷新赛事')}/><main className="page">
+  return <div className="shell sec-events"><SiteHeader activeHref="/matches" onRefresh={resource.refresh} refreshing={resource.loading} refreshLabel={t('Refresh events','刷新赛事')}/><main className="page">
     <div className="head">
       <div className="ev-head"><EventLogo event={event}/><div className="head-title"><h1>{event.name}</h1>
         <dl className="ev-facts"><div><dt>{t('Dates','日期')}</dt><dd>{date(event.startsAt)} – {date(event.endsAt)}</dd></div>{event.location&&<div><dt>{t('Venue','地点')}</dt><dd>{event.location}</dd></div>}{event.teams!=null&&<div><dt>{t('Teams','战队')}</dt><dd className="num">{event.teams}</dd></div>}{prizeLabel&&<div><dt>{t('Prize','奖金')}</dt><dd className="num">{prizeLabel}</dd></div>}</dl>
       </div></div>
-      <div className="head-actions"><EventChooser events={events} value={eventId} onSelect={chooseEvent}/><button type="button" className="btn vrs-btn" aria-haspopup="dialog" onClick={()=>setValveOpen(true)}><Trophy size={16}/>{t('Valve ranking','Valve 排名')}</button></div>
+      <div className="head-actions"><EventChooser events={events} value={eventId} onSelect={chooseEvent}/><button type="button" className="btn tint-gold vrs-btn" aria-haspopup="dialog" onClick={()=>setValveOpen(true)}><Trophy size={16}/>{t('Valve ranking','Valve 排名')}</button></div>
     </div>
     <div className="layout">
       <div className="stack">
-        <section className="panel" role="region" id="pro-data" aria-labelledby="pro-data-title">
+        <section className="panel primary" role="region" id="pro-data" aria-labelledby="pro-data-title">
           <div className="panel-head"><h2 id="pro-data-title">{t('Fixtures & results','赛程与赛果')}</h2><span className="link" role="status"><i className={`dot ${resource.error||feed.details.saved?'is-saved':''}`}/>{resource.loading?t('Updating','更新中'):resource.error||feed.details.saved?t('Saved','历史记录'):event.provider||'HLTV'} {date(feed.details.observedAt,true)}</span></div>
           {resource.error&&<Notice retry={resource.refresh}>{t('Update failed. Showing saved matches.','更新失败，显示历史记录。')}</Notice>}
           <EventMatchStream key={eventId} details={feed.details} query={query} search={searchBox}/>
           {teams.length>0&&<details className="fold"><summary>{t('Rosters','参赛阵容')}<small>{teams.length}</small><ChevronDown size={14}/></summary><div className="fold-body rosters">{teams.map(team=><div key={team}><strong>{team}</strong>{feed.details.players.filter(p=>p.team===team).map(p=>p.name).join('、')}</div>)}</div></details>}
         </section>
-        {(hasPerformance||canCompare)&&<div className="toolbar">{hasPerformance&&<button type="button" className="btn" aria-haspopup="dialog" onClick={()=>switchSection('rankings')}><BarChart3 size={16}/>{t('Player stats','选手数据')}</button>}{canCompare&&<button type="button" className="btn" aria-haspopup="dialog" onClick={()=>switchSection('compare')}><ArrowDownUp size={16}/>{t('Compare','对比')}</button>}</div>}
+        {(hasPerformance||canCompare)&&<div className="toolbar">{hasPerformance&&<button type="button" className="btn tint-gold" aria-haspopup="dialog" onClick={()=>switchSection('rankings')}><BarChart3 size={16}/>{t('Player stats','选手数据')}</button>}{canCompare&&<button type="button" className="btn tint-blue" aria-haspopup="dialog" onClick={()=>switchSection('compare')}><ArrowDownUp size={16}/>{t('Compare','对比')}</button>}</div>}
       </div>
       <aside className="rail"><ValveStandings compact onOpen={()=>setValveOpen(true)}/></aside>
     </div>

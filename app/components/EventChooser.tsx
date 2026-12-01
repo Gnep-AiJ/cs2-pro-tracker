@@ -18,7 +18,7 @@ export default function EventChooser({events,value,onSelect}:{events:BigEvent[];
   function open(){setNow(Date.now());setQuery('');dialog.current?.showModal();search.current?.focus();}
   function choose(id:string){onSelect(id);dialog.current?.close();}
   return <>
-    <button type="button" className="btn" onClick={open} aria-haspopup="dialog"><Trophy size={16}/>{t('Change event','切换赛事')}<ChevronDown size={14}/></button>
+    <button type="button" className="btn btn-accent" onClick={open} aria-haspopup="dialog"><Trophy size={16}/>{t('Change event','切换赛事')}<ChevronDown size={14}/></button>
     <dialog ref={dialog} className="dialog dialog-sm" aria-labelledby="event-picker-title" onClick={event=>{if(event.target===event.currentTarget)dialog.current?.close();}}>
       <div className="dialog-head"><h2 id="event-picker-title">{t('Events','赛事')}</h2><form method="dialog"><button type="submit" className="icon-btn" aria-label={t('Close event selection','关闭赛事选择')}><X size={18}/></button></form></div>
       <div className="dialog-body">

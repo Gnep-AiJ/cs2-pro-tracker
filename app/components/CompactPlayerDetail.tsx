@@ -51,7 +51,7 @@ export default function CompactPlayerDetail({ nickname,playerId }: { nickname: s
   const name=player?.nickname || nickname;
   const wins=matches.filter(m=>m.result==='W').length,losses=matches.filter(m=>m.result==='L').length;
   const fold=(title:string,children:React.ReactNode,open=false,count?:number)=><details open={open} className="fold"><summary>{title}{count!=null&&<small>{count}</small>}<ChevronDown size={14}/></summary><div className="fold-body">{children}</div></details>;
-  return <div className="shell"><SiteHeader activeHref="/faceit" status="FACEIT" /><main className="page">
+  return <div className="shell sec-faceit"><SiteHeader activeHref="/faceit" status="FACEIT" /><main className="page">
     <Link className="back" href={'/faceit?lang='+language}><ArrowLeft size={14} />FACEIT</Link>
     <div className="profile">
       <aside className="panel id-card">

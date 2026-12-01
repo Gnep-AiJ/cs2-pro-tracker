@@ -10,8 +10,16 @@ export const siteNav = [
   { href: "/news", label: "动态", english: "News" },
 ];
 
+export function LogoMark({ size = 30 }: { size?: number }) {
+  return <svg className="brand-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="8" fill="#dda448" />
+    <path d="M8 0H32L0 32V8A8 8 0 0 1 8 0Z" fill="#6e8fcf" />
+    <g fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><circle cx="16" cy="16" r="7" /><path d="M16 4.5v5M16 22.5v5M4.5 16h5M22.5 16h5" /></g>
+    <circle cx="16" cy="16" r="2" fill="#fff" />
+  </svg>;
+}
 export function Logo() {
-  return <span className="brand"><span className="brand-mark" aria-hidden="true"><i /><i /></span><span className="brand-name">CS2<span>PRO</span></span></span>;
+  return <span className="brand"><LogoMark /><span className="brand-name">CS2<b>PRO</b></span></span>;
 }
 
 /** Shared top bar. `status` is kept for API compatibility with older callers. */
