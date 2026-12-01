@@ -1,5 +1,14 @@
 # UI Guide
 
+## 2026-12-02 — Current design system (supersedes everything below where it conflicts)
+
+Navigation: FACEIT, 赛事, 动态. Styles live only in `app/ui.css`; reuse its tokens and classes (`panel`, `row`, `fx`, `seg`, `btn`, `field`, `table`, `kv`, `fold`, `dialog`).
+- Sides: team A / player 1 is CT blue, team B / player 2 is T gold, everywhere (scorelines, scoreboards, comparisons).
+- One bold element per page: FACEIT featured scoreline; Events fixture list. Everything else stays quiet.
+- Desktop: main column + 320px rail (FACEIT player filter, Valve top 10). Under 1000px the rail collapses (player filter becomes a chip row); under 720px dialogs become bottom sheets.
+- Copy: nouns for labels, one short sentence for hints and errors. No slogans, no explanations of method in the interface.
+- Avoid: all-caps labels, middle-dot joined meta strings, decorative shadows/gradients, hover motion on every element.
+
 ## 2026-10-09 — Portal hierarchy update
 
 Current navigation: FACEIT, Events, News. Rankings, Compare and Find player share the top action row. Official FACEIT rankings open by default; tracked TOP 10 uses a separate tab with only ELO, lifetime matches and win-rate sorting. Plain aligned tables replace stacked expandable rankings. Orange identifies FACEIT, blue events, gold Valve standings and purple news. Comparison marks each meaningful metric leader or tie. Preserve permanent contact/support access and both original QR images. This section supersedes older secondary-action placement. See `PORTAL_UI_20261009.md`.

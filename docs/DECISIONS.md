@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-02 — Full UI redesign; News limited to HLTV and Valve
+
+- User-directed redesign: concise copy, aligned layout, layered surfaces. One stylesheet, `app/ui.css`, replaces the imports of `globals.css`, `compact.css`, `editorial.css` and `arena.css` (files kept for legacy components and source tests).
+- Palette taken from CS2: the two sides of every match use CT blue `#6E8FCF` and T gold `#DDA448`; graphite surfaces `#12171D / #1A2029 / #232B36`; FACEIT orange only marks FACEIT. Scores and numbers use self-hosted Barlow Condensed (`public/fonts`, OFL), so no third-party font host is needed in mainland China.
+- Primary sections: FACEIT, Events, News. `/community` is now a standalone contact page; the permanent contact/support button and both original QR images are unchanged.
+- News sources: HLTV RSS and Valve's official CS2 announcements (Steam News API, app 730). 5EPlay and Dust2.us removed. News edge-cache key bumped to `v22-news`.
+- Dates are formatted in Asia/Shanghai on both server and client to remove hydration mismatches.
+- The events fallback test now pins event 8244; the default event depends on the current date.
+
 ## 2026-10-09 — Official rankings and source-aware portal
 
 - Default to official FACEIT rankings; tracked-player TOP 10 is explicitly separate and dynamically sorted from verified account IDs and lifetime CS2 data. Never present this subset as the official global ranking.

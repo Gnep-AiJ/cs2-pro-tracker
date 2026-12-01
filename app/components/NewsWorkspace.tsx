@@ -1,16 +1,35 @@
 "use client";
 import {useState} from 'react';
 import Image from 'next/image';
-import {ArrowUpRight,Newspaper} from 'lucide-react';
+import {ChevronDown,Newspaper} from 'lucide-react';
 import SiteHeader from './SiteHeader';
 import {useLanguage} from './LanguageProvider';
 import {Notice,useResource,useDate} from './TrackerWorkspace';
 type Item={id:string;title:string;originalTitle?:string;description:string;publishedAt:string|null;source:string;sourceUrl?:string;url?:string;image:string|null;category:string};
 type Feed={items:Item[];updatedAt:string;warning?:string};
+const SOURCES=['HLTV','Valve'];
+
 export default function NewsWorkspace(){
  const {t,language}=useLanguage(),date=useDate(),resource=useResource<Feed>('/api/news');
- const [source,setSource]=useState('all'),[limit,setLimit]=useState(12);
- const items=resource.data?.items||[],sources=[...new Set(items.map(item=>item.source))];
- const rows=items.filter(item=>source==='all'||item.source===source);
- return <div className="site-shell compact-shell news-shell"><SiteHeader activeHref="/news" status="CS2" onRefresh={resource.refresh} refreshing={resource.loading} refreshLabel={t('Refresh news','刷新动态')}/><main className="workspace-main news-main"><div className="news-heading"><Newspaper size={30}/><div><h1>{t('CS2 news','CS2 动态')}</h1><p>{t('Teams, players and tournaments','战队、选手与赛事资讯')}</p></div></div><div className="news-source-tabs" role="group" aria-label={t('News source','动态来源')}>{['all',...sources].map(value=><button type="button" key={value} aria-pressed={source===value} onClick={()=>{setSource(value);setLimit(12);}}>{value==='all'?t('All','全部'):value}</button>)}</div>{resource.loading&&!items.length?<Notice loading>{t('Loading news…','读取动态…')}</Notice>:resource.error?<Notice retry={resource.refresh}>{t('Could not load news','动态读取失败')}</Notice>:<><div className="news-ledger">{rows.slice(0,limit).map((item,i)=><article key={item.id} className={i===0&&item.image?'news-lead':'news-story'}>{item.image&&<Image src={item.image} width={560} height={300} alt="" unoptimized/>}<div><div className="news-meta"><b>{item.source}</b><time>{date(item.publishedAt)}</time></div><h2><a href={item.sourceUrl||item.url} target="_blank" rel="noreferrer">{language==='en'&&item.originalTitle?item.originalTitle:item.title}<ArrowUpRight size={16}/></a></h2>{i===0&&language==='zh'&&item.description&&<p>{item.description}</p>}</div></article>)}</div>{rows.length>limit&&<button type="button" className="stream-more" onClick={()=>setLimit(n=>n+12)}>{t('More news','更多动态')}</button>}{!rows.length&&<Notice>{t('No recent articles','暂无近期动态')}</Notice>}</>}{resource.data&&<p className="scope-note">{t('Updated','更新')} · {date(resource.data.updatedAt,true)}</p>}</main></div>;
+ const [source,setSource]=useState('all'),[limit,setLimit]=useState(15);
+ const items=(resource.data?.items||[]).filter(item=>SOURCES.includes(item.source));
+ const rows=items.filter(item=>source==='all'||item.source===source).sort((a,b)=>(b.publishedAt||'').localeCompare(a.publishedAt||''));
+ const lead=rows.find(item=>item.image)||rows[0],rest=rows.filter(item=>item!==lead);
+ const title=(item:Item)=>language==='en'&&item.originalTitle?item.originalTitle:item.title;
+ const summary=(item:Item)=>(item.description||'').replace(/^(?:中文|英文|原文)摘要：/,'');
+ const href=(item:Item)=>item.sourceUrl||item.url;
+ const tag=(item:Item)=><span className="src"><b className={item.source==='Valve'?'valve':''}>{item.source==='Valve'?t('Valve update','Valve 官方'):'HLTV'}</b><time>{date(item.publishedAt,true)}</time></span>;
+ return <div className="shell"><SiteHeader activeHref="/news" onRefresh={resource.refresh} refreshing={resource.loading} refreshLabel={t('Refresh news','刷新动态')}/><main className="page">
+  <div className="head"><div className="head-title"><h1>{t('News','动态')}</h1><div className="head-meta"><span>{t('HLTV and official Valve announcements','HLTV 与 Valve 官方公告')}</span></div></div>
+   <div className="seg" role="group" aria-label={t('News source','动态来源')}>{['all',...SOURCES].map(value=><button type="button" key={value} aria-pressed={source===value} onClick={()=>{setSource(value);setLimit(15);}}>{value==='all'?t('All','全部'):value}<small>{value==='all'?items.length:items.filter(item=>item.source===value).length}</small></button>)}</div></div>
+  {resource.loading&&!items.length?<div className="panel"><Notice loading>{t('Loading news','读取动态')}</Notice></div>
+  :resource.error&&!items.length?<div className="panel"><Notice retry={resource.refresh}>{t('News unavailable','动态读取失败')}</Notice></div>
+  :!rows.length?<div className="panel empty"><Newspaper size={22}/>{t('No recent articles.','暂无近期动态。')}</div>
+  :<div className="stack">
+    {lead&&<article className="panel news-lead">{lead.image&&<Image src={lead.image} width={720} height={405} alt="" unoptimized/>}<div className="news-lead-body">{tag(lead)}<h2><a href={href(lead)} target="_blank" rel="noreferrer">{title(lead)}</a></h2>{summary(lead)&&<p>{summary(lead)}</p>}</div></article>}
+    {!!rest.length&&<section className="panel news-list" aria-label={t('More news','更多动态')}>{rest.slice(0,limit).map(item=><a key={item.id} className={`news-item ${item.image?'':'no-img'}`} href={href(item)} target="_blank" rel="noreferrer"><div><h3>{title(item)}</h3>{tag(item)}</div>{item.image&&<Image src={item.image} width={240} height={136} alt="" unoptimized/>}</a>)}
+     {rest.length>limit&&<button type="button" className="more" onClick={()=>setLimit(n=>n+15)}>{t('Show more','加载更多')}<ChevronDown size={15}/></button>}</section>}
+  </div>}
+  {resource.data&&<p className="foot"><span>{t('Updated','更新于')} {date(resource.data.updatedAt,true)}</span>{language==='zh'&&<span>英文内容为机器翻译，点开查看原文</span>}</p>}
+ </main></div>;
 }

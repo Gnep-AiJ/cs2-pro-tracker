@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
-import "./globals.css";
-import "./compact.css";
-import "./editorial.css";
-import "./arena.css";
+import "./ui.css";
 import LanguageProvider from "./components/LanguageProvider";
 import ContactAccess from "./components/ContactAccess";
 

@@ -1,5 +1,5 @@
-import LiveTracker from "../components/LiveTracker";
+import CommunityPage from "../components/CommunityPage";
 
 export default function Community() {
-  return <LiveTracker initialTab="community" />;
+  return <CommunityPage />;
 }
