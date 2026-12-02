@@ -668,3 +668,5 @@ select option { background: var(--panel); color: var(--text); }
 .contact-access { background: #4cc38a; border-color: #4cc38a; color: #0b1a12; font-weight: 600; }
 .contact-access:hover { background: #63d29c; }
 .row > .map { justify-self: start; }
+.news-lead.no-img { grid-template-columns: minmax(0, 1fr); }
+.news-lead.no-img .news-lead-body { padding: 28px; }
