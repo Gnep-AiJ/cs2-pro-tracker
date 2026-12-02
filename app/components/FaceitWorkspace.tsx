@@ -85,7 +85,11 @@ export default function FaceitWorkspace({ initialTool = null }: { initialTool?: 
   }
   function pickPlayer(id: string) { setPlayerId(current => current === id ? '' : id); setQuery(''); setLimit(8); }
   const matches = selectMatches(feed.items, query, 'all', order, null, playerId);
-  const featured = matches.length > 1 && !query.trim() && !playerId && order === 'recent' ? selectMatches(matches.slice(0, 20), '', 'all', 'featured', null)[0] : null;
+  // Featured = the match with the most tracked pros, but only from the last 48 hours of the feed,
+  // so a week-old match never sits above yesterday's games.
+  const newest = Date.parse(matches[0]?.playedAt || '');
+  const fresh = Number.isFinite(newest) ? matches.filter(m => newest - Date.parse(m.playedAt || '') <= 48 * 3600000) : matches.slice(0, 1);
+  const featured = matches.length > 1 && !query.trim() && !playerId && order === 'recent' ? selectMatches(fresh, '', 'all', 'featured', null)[0] : null;
   const recent = featured ? matches.filter(match => match.id !== featured.id) : matches;
   const players = [...new Map(feed.items.flatMap(m => m.tracked).map(p => [p.id, p])).values()].map(p => ({ ...p, count: feed.items.filter(m => m.tracked.some(person => person.id === p.id)).length })).sort((a, b) => b.count - a.count || a.display.localeCompare(b.display));
   const saved = !['ready', 'partial'].includes(feed.status) || resource.error;

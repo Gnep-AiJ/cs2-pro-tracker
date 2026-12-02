@@ -109,7 +109,7 @@ const worker = {
       const cacheUrl = new URL(request.url);
       cacheUrl.protocol = "https:";
       cacheUrl.hostname = "cs2pro.internal";
-      const cacheVersion = url.pathname === '/api/faceit/matches' ? 'v21-matches' : url.pathname.startsWith('/api/matches/') ? 'v21-scoreboard' : url.pathname.startsWith("/api/events") || url.pathname === "/api/search/players" ? "v21-events" : url.pathname === "/api/overview" ? "v17a" : url.pathname === "/api/news" ? "v22-news" : url.pathname === "/api/live" ? "v16d" : "v16b";
+      const cacheVersion = url.pathname === '/api/faceit/matches' ? 'v21-matches' : url.pathname.startsWith('/api/matches/') ? 'v21-scoreboard' : url.pathname.startsWith("/api/events") || url.pathname === "/api/search/players" ? "v21-events" : url.pathname === "/api/overview" ? "v17a" : url.pathname === "/api/news" ? "v22b-news" : url.pathname === "/api/live" ? "v16d" : "v16b";
       cacheUrl.pathname = `/cache-${cacheVersion}${url.pathname}`;
       const cacheKey = new Request(cacheUrl, { method: "GET" });
       const cached = await cache.match(cacheKey);

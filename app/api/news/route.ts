@@ -128,9 +128,10 @@ async function getHltv() {
 function steamText(value = "") {
   return value
     .replace(/\{STEAM_CLAN_IMAGE\}[^\s\]]*/g, " ")
-    .replace(/\[img\][\s\S]*?\[\/img\]/gi, " ")
+    .replace(/\[(img|video|previewyoutube)\b[^\]]*\][\s\S]*?\[\/\1\]/gi, " ")
     .replace(/\[url=[^\]]*\]([\s\S]*?)\[\/url\]/gi, "$1")
-    .replace(/\[\/?[a-z0-9*]+(?:=[^\]]*)?\]/gi, " ");
+    .replace(/\[\/?[a-z0-9*]+(?:[\s=][^\]]*)?\]/gi, " ")
+    .replace(/https?:\/\/\S+/g, " ");
 }
 
 function steamImage(contents = "") {
