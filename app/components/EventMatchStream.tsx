@@ -7,7 +7,7 @@ import { useLanguage } from './LanguageProvider';
 import { number, useDate } from './TrackerWorkspace';
 import { fuzzyScore, type EventDetails } from '../lib/pro-events';
 
-export default function EventMatchStream({ details, query, search = null }: { details: EventDetails; query: string; search?: React.ReactNode }) {
+export default function EventMatchStream({ details, query, search = null, ranks }: { details: EventDetails; query: string; search?: React.ReactNode; ranks?: Map<string, number> }) {
   const { t, language } = useLanguage(), date = useDate();
   const [chosenFilter, setFilter] = useState<string | null>(null), [limit, setLimit] = useState(8), [selectedId, setSelected] = useState<string | null>(null);
   const all = details.matches.filter(m => !query || m.teams.some(team => fuzzyScore(query, [team.name]) > 0));
@@ -23,6 +23,8 @@ export default function EventMatchStream({ details, query, search = null }: { de
   const drop = (url: string) => setBroken(previous => new Set(previous).add(url));
   const hm=(value:string|null)=>value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(language==='zh'?'zh-CN':'en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value)):'—';
   const name=(n:string)=>n==='TBA'?t('TBA','待定'):n;
+  const dayLabel=(value:string|null)=>value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(language==='zh'?'zh-CN':'en-GB',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'short'}).format(new Date(value)):t('Date TBA','日期待定');
+  const groupByDay=(list:typeof rows)=>{const groups=new Map<string,typeof rows>();for(const m of list){const key=dayLabel(m.beginsAt);groups.set(key,[...(groups.get(key)||[]),m]);}return [...groups.entries()];};
   const live = all.filter(m => m.status === 'running').slice(0, 3);
   return <>
     {live.length > 0 && <div className="live-cards">{live.map(m => { const [x, y] = m.teams; return <button type="button" key={m.id} className="live-card" aria-haspopup="dialog" onClick={() => setSelected(m.id)}>
@@ -32,13 +34,20 @@ export default function EventMatchStream({ details, query, search = null }: { de
     </button>; })}</div>}
     <div className="fx-tools">{filters.length>1&&<div className="seg" role="group" aria-label={t('Match status','比赛状态')}>{filters.map(([id, label]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => { setFilter(id); setLimit(8); }}>{label}<small>{id === 'all' ? all.length : all.filter(m => m.status === id).length}</small></button>)}</div>}{search}</div>
     {!rows.length && <div className="empty"><CalendarDays size={22} /><span>{query && !all.length ? t('No team found.', '未找到战队。') : filter === 'scheduled' ? t('Next matchups not announced yet.', '后续对阵尚未公布。') : t('No matches here.', '暂无比赛。')}</span>{all.some(m => m.status === 'finished') && filter !== 'finished' && <button type="button" className="btn" onClick={() => setFilter('finished')}>{t('View results', '查看赛果')}</button>}</div>}
-    <div className="rows">{rows.slice(0, limit).map(m => { const [a,b]=m.teams; const done=m.status==='finished'&&a?.score!=null&&b?.score!=null; const aw=done&&a.score!>b.score!, bw=done&&b.score!>a.score!; return <button type="button" className="fx" key={m.id} aria-haspopup="dialog" onClick={() => setSelected(m.id)}>
-      <span className="fx-time"><b>{date(m.beginsAt)}</b><small>{hm(m.beginsAt)}{m.bestOf?`  BO${m.bestOf}`:''}</small>{m.round && <small className="stage">{m.round.replace(/:\s*.*\s+vs\.?\s+.*$/i, '')}</small>}</span>
-      <span className="fx-duel">
-        <span className={`fx-team a ${bw?'is-loser':''}`}><span>{a?name(a.name):t('TBA','待定')}</span>{a?.logo && !broken.has(a.logo) && <Image src={a.logo} alt="" width={26} height={26} unoptimized referrerPolicy="no-referrer" onError={() => drop(a.logo!)} />}</span>
-        <span className="fx-mid">{m.status==='scheduled'?<span className="vs">VS</span>:<strong className="num"><span className={bw?'lost':''}>{number(a?.score, 0)}</span><i>:</i><span className={aw?'lost':''}>{number(b?.score, 0)}</span></strong>}{m.status==='running'?<span className="live-tag">{t('Live','进行中')}</span>:m.status==='finished'?<small>{t('Final','完场')}</small>:null}</span>
-        <span className={`fx-team ${aw?'is-loser':''}`}>{b?.logo && !broken.has(b.logo) && <Image src={b.logo} alt="" width={26} height={26} unoptimized referrerPolicy="no-referrer" onError={() => drop(b.logo!)} />}<span>{b?name(b.name):t('TBA','待定')}</span></span>
-      </span><ChevronRight size={16} /></button>; })}</div>
+    <div className="days">{groupByDay(rows.slice(0, limit)).map(([day, list]) => <section className="day" key={day}>
+      <h3 className="day-head"><span>{day}</span><small>{list.length}</small></h3>
+      {list.map(m => { const [a, b] = m.teams; const done = m.status === 'finished' && a?.score != null && b?.score != null; const aw = done && a.score! > b.score!, bw = done && b.score! > a.score!; const team = (x: typeof a, side: 'a' | 'b', lost: boolean) => <span className={`gx-team ${side} ${lost ? 'is-loser' : ''}`}>
+          {x?.logo && !broken.has(x.logo) ? <Image src={x.logo} alt="" width={32} height={32} unoptimized referrerPolicy="no-referrer" onError={() => drop(x.logo!)} /> : <span className="gx-ph">{(x?.name || '?').slice(0, 1)}</span>}
+          <span className="gx-name"><em>{x ? name(x.name) : t('TBA', '待定')}</em>{x && ranks?.get(x.name.toLowerCase()) != null && <small className="vrs-chip">#{ranks.get(x.name.toLowerCase())}</small>}</span>
+        </span>; return <button type="button" className={`gx ${m.status === 'running' ? 'is-live' : ''}`} key={m.id} aria-haspopup="dialog" onClick={() => setSelected(m.id)}>
+        <span className="gx-time"><b>{hm(m.beginsAt)}</b><small>{m.bestOf ? `BO${m.bestOf}` : ''}</small></span>
+        {team(a, 'a', bw)}
+        <span className="gx-mid">{m.status === 'scheduled' ? <span className="vs">VS</span> : <strong className="num"><span className={bw ? 'lost' : ''}>{number(a?.score, 0)}</span><i>:</i><span className={aw ? 'lost' : ''}>{number(b?.score, 0)}</span></strong>}{m.status === 'running' ? <span className="live-tag">{t('Live', '进行中')}</span> : m.status === 'finished' ? <small>{t('Final', '完场')}</small> : null}</span>
+        {team(b, 'b', aw)}
+        <span className="gx-stage">{m.round ? m.round.replace(/^BO\d\s*/i, '').replace(/:\s*.*$/, '') : ''}</span>
+        <ChevronRight size={16} />
+      </button>; })}
+    </section>)}</div>
     {rows.length > limit && <button type="button" className="more" onClick={() => setLimit(n => n + 10)}>{t('Show more', '加载更多')}<ChevronDown size={14} /></button>}
     <Modal open={!!selected} onClose={() => setSelected(null)} title={t('Match', '比赛详情')} id="event-match-title">{selected && <>
       {(() => { const [x, y] = selected.teams; const done = selected.status === 'finished' && x?.score != null && y?.score != null; const xw = done && x.score! > y.score!, yw = done && y.score! > x.score!; return <div className="room-head">

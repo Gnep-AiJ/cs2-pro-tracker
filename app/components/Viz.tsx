@@ -1,3 +1,5 @@
+"use client";
+import { useEffect, useRef, useState } from 'react';
 /* Small shared data-visualisation pieces (pure SVG/CSS, no dependencies). */
 
 const LEVEL_COLORS = ['#cfd6df', '#1ce400', '#1ce400', '#ffc800', '#ffc800', '#ffc800', '#ffc800', '#ff6309', '#ff6309', '#fe1f00'];
@@ -26,12 +28,15 @@ export type RadarAxis = { label: string; a: number | null; b: number | null; max
 export function Radar({ axes, size = 260 }: { axes: RadarAxis[]; size?: number }) {
   const usable = axes.filter(axis => axis.a != null || axis.b != null);
   if (usable.length < 3) return null;
-  const cx = 130, cy = 130, R = 92, n = usable.length;
+  const cx = 130, cy = 130, R = 82, n = usable.length;
   const point = (i: number, share: number) => {
     const angle = -Math.PI / 2 + (i / n) * Math.PI * 2;
     return [cx + Math.cos(angle) * R * share, cy + Math.sin(angle) * R * share];
   };
-  const shape = (key: 'a' | 'b') => usable.map((axis, i) => point(i, Math.max(0.04, Math.min(1, (axis[key] ?? 0) / axis.max))).join(',')).join(' ');
+  // Scale against the better player on each axis and stretch the top 50% of the range,
+  // so real differences are visible instead of two near-identical shapes.
+  const share = (value: number | null, max: number) => value == null || max <= 0 ? 0.1 : Math.max(0.1, Math.min(1, 0.1 + 0.9 * (value / max - 0.5) / 0.5));
+  const shape = (key: 'a' | 'b') => usable.map((axis, i) => point(i, share(axis[key], axis.max)).join(',')).join(' ');
   return <svg className="radar" width={size + 60} height={size} viewBox="-30 0 320 260" role="img" aria-label="Radar chart">
     {[0.25, 0.5, 0.75, 1].map(ring => <polygon key={ring} points={usable.map((_, i) => point(i, ring).join(',')).join(' ')} fill="none" stroke="rgba(255,255,255,.08)" />)}
     {usable.map((_, i) => { const [x, y] = point(i, 1); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="rgba(255,255,255,.06)" />; })}
@@ -47,4 +52,15 @@ export function Stack({ parts, total }: { parts: Array<{ value: number; color: s
   return <span className="stackbar" role="img" aria-label={parts.map(part => `${part.label} ${part.value}`).join(', ')}>
     {parts.filter(part => part.value > 0).map(part => <i key={part.label} style={{ width: `${(part.value / total) * 100}%`, background: part.color }} title={`${part.label} ${part.value}`} />)}
   </span>;
+}
+
+/** Team or event logo that falls back to an initial tile when the image host refuses it. */
+export function TeamLogo({ src, name, size = 20, className = '' }: { src?: string | null; name: string; size?: number; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+  // An image can fail before hydration attaches onError; check once mounted.
+  useEffect(() => { const img = ref.current; if (img && img.complete && img.naturalWidth === 0) { const timer = setTimeout(() => setFailed(true), 0); return () => clearTimeout(timer); } }, [src]);
+  if (!src || failed) return <span className={`logo-ph ${className}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }} aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>;
+  // eslint-disable-next-line @next/next/no-img-element -- remote logos from data providers, sizes are tiny
+  return <img ref={ref} className={`logo-img ${className}`} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} style={{ width: size, height: size }} />;
 }

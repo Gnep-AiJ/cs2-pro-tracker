@@ -104,7 +104,7 @@ const worker = {
       return response;
     }
 
-    const cacheableApi = request.method === "GET" && (["/api/live", "/api/overview", "/api/rankings", "/api/news", "/api/events", "/api/events/standings", "/api/events/catalogue", "/api/search/players", "/api/faceit/matches"].includes(url.pathname) || /^\/api\/matches\/[a-zA-Z0-9-]{8,80}$/.test(url.pathname));
+    const cacheableApi = request.method === "GET" && (["/api/live", "/api/overview", "/api/rankings", "/api/news", "/api/events", "/api/events/standings", "/api/events/catalogue", "/api/search/players", "/api/faceit/matches", "/api/faceit/tracked-rankings"].includes(url.pathname) || /^\/api\/matches\/[a-zA-Z0-9-]{8,80}$/.test(url.pathname) || /^\/api\/players\/[^/]{1,60}$/.test(url.pathname));
     if (cacheableApi) {
       const cache = caches.default;
       const cacheUrl = new URL(request.url);
@@ -113,25 +113,94 @@ const worker = {
       const cacheVersion = url.pathname === '/api/faceit/matches' ? 'v21-matches' : url.pathname.startsWith('/api/matches/') ? 'v21-scoreboard' : url.pathname.startsWith("/api/events") || url.pathname === "/api/search/players" ? "v21-events" : url.pathname === "/api/overview" ? "v17a" : url.pathname === "/api/news" ? "v22b-news" : url.pathname === "/api/live" ? "v16d" : "v16b";
       cacheUrl.pathname = `/cache-${cacheVersion}${url.pathname}`;
       const cacheKey = new Request(cacheUrl, { method: "GET" });
-      const cached = await cache.match(cacheKey);
-      if (cached) return cached;
-      const response = await handler.fetch(request, env, ctx);
-      const finalResponse = url.pathname === "/api/news" ? await translateNews(response, env.AI, ctx) : response;
-      const cacheControl = finalResponse.headers.get("cache-control") || "";
-      const healthy = finalResponse.ok && !/\bno-store\b/i.test(cacheControl);
-      if (healthy) {
-        ctx.waitUntil(cache.put(cacheKey, finalResponse.clone()));
-        if (lastGoodKey(url)) ctx.waitUntil(saveLastGood(env, lastGoodKey(url)!, finalResponse.clone()));
-      } else if (lastGoodKey(url)) {
-        const fallback = await readLastGood(env, lastGoodKey(url)!, url.pathname);
-        if (fallback) return fallback;
-      }
-      return finalResponse;
+      return staleWhileRevalidate({ request, url, env, ctx, cache, cacheKey });
     }
 
     return handler.fetch(request, env, ctx);
   },
 };
+
+/*
+ * Stale-while-revalidate for API reads. Visitors never wait on an upstream when
+ * any copy exists: a fresh copy is returned as is; an expired one is returned
+ * immediately while a background refresh (ctx.waitUntil) replaces it. With no
+ * local copy, the newest copy any location stored in R2 is served the same way.
+ */
+const FRESH_SECONDS: Array<[RegExp, number]> = [
+  [/^\/api\/faceit\/matches$/, 120],
+  [/^\/api\/events(\/catalogue)?$/, 120],
+  [/^\/api\/events\/standings$/, 3600],
+  [/^\/api\/news$/, 900],
+  [/^\/api\/matches\//, 3600],
+  [/^\/api\/players\//, 600],
+];
+const freshFor = (pathname: string) => FRESH_SECONDS.find(([pattern]) => pattern.test(pathname))?.[1] ?? 300;
+const STORE_SECONDS = 7 * 86400;
+const refreshing = new Map<string, Promise<void>>();
+
+function storedCopy(response: Response, body: string) {
+  const headers = new Headers(response.headers);
+  headers.set("x-cs2-client-cache", response.headers.get("cache-control") || "no-store");
+  headers.set("x-cs2-stored-at", String(Date.now()));
+  headers.set("cache-control", `public, max-age=${STORE_SECONDS}`);
+  return new Response(body, { status: response.status, headers });
+}
+
+function clientCopy(stored: Response, stale: boolean) {
+  const headers = new Headers(stored.headers);
+  headers.set("cache-control", stale ? "no-store" : headers.get("x-cs2-client-cache") || "no-store");
+  if (stale) headers.set("x-cs2-stale", "1");
+  headers.delete("x-cs2-client-cache");
+  return new Response(stored.body, { status: stored.status, headers });
+}
+
+async function liveRead(request: Request, url: URL, env: Env, ctx: ExecutionContext) {
+  const response = await handler.fetch(request, env, ctx);
+  return url.pathname === "/api/news" ? await translateNews(response, env.AI, ctx) : response;
+}
+
+async function refreshInto(request: Request, url: URL, env: Env, ctx: ExecutionContext, cache: Cache, cacheKey: Request) {
+  const response = await liveRead(request, url, env, ctx);
+  if (!response.ok || /\bno-store\b/i.test(response.headers.get("cache-control") || "")) return { response, healthy: false };
+  const body = await response.text();
+  await cache.put(cacheKey, storedCopy(response, body));
+  const key = lastGoodKey(url);
+  if (key) await saveLastGood(env, key, new Response(body));
+  return { response: new Response(body, { status: response.status, headers: response.headers }), healthy: true };
+}
+
+async function staleWhileRevalidate({ request, url, env, ctx, cache, cacheKey }: { request: Request; url: URL; env: Env; ctx: ExecutionContext; cache: Cache; cacheKey: Request }) {
+  const cached = await cache.match(cacheKey);
+  const background = () => {
+    const id = cacheKey.url;
+    if (refreshing.has(id)) return;
+    const job = refreshInto(new Request(request.url, { headers: request.headers }), url, env, ctx, cache, cacheKey).then(() => undefined, () => undefined).finally(() => refreshing.delete(id));
+    refreshing.set(id, job);
+    ctx.waitUntil(job);
+  };
+  if (cached) {
+    const storedAt = Number(cached.headers.get("x-cs2-stored-at") || 0);
+    const fresh = !storedAt || Date.now() - storedAt < freshFor(url.pathname) * 1000;
+    if (!fresh) background();
+    return clientCopy(cached, !fresh);
+  }
+  const key = lastGoodKey(url);
+  const shared = key ? await readLastGood(env, key, url.pathname) : null;
+  if (shared) {
+    background();
+    return shared;
+  }
+  try {
+    const { response, healthy } = await refreshInto(request, url, env, ctx, cache, cacheKey);
+    if (!healthy && key) {
+      const fallback = await readLastGood(env, key, url.pathname, true);
+      if (fallback) return fallback;
+    }
+    return response;
+  } catch {
+    return Response.json({ error: "unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
+  }
+}
 
 /*
  * Last known good responses, shared across every Cloudflare location through R2.
@@ -142,6 +211,10 @@ const worker = {
  */
 function lastGoodKey(url: URL): string | null {
   if (url.pathname === "/api/faceit/matches") return "last-good/v1/faceit-matches.json";
+  if (url.pathname === "/api/news") return "last-good/v1/news.json";
+  if (url.pathname === "/api/events/standings") return "last-good/v1/standings.json";
+  const player = url.pathname.match(/^\/api\/players\/([^/]{1,60})$/)?.[1];
+  if (player) return `last-good/v1/player-${decodeURIComponent(player).toLowerCase().replace(/[^a-z0-9_-]/g, "_")}.json`;
   if (url.pathname === "/api/events" || url.pathname === "/api/events/catalogue") {
     const event = url.searchParams.get("event") || "default";
     return /^(?:ps-)?\d{1,8}$|^default$/.test(event) ? `last-good/v1/events-${event}.json` : null;
@@ -158,17 +231,16 @@ async function saveLastGood(env: Env, key: string, response: Response) {
   }
 }
 
-async function readLastGood(env: Env, key: string, pathname: string): Promise<Response | null> {
+async function readLastGood(env: Env, key: string, pathname: string, degraded = false): Promise<Response | null> {
   if (!env.PRO_DATA) return null;
   try {
     const object = await env.PRO_DATA.get(key);
     if (!object) return null;
     const body = await object.json() as Record<string, unknown>;
-    if (pathname === "/api/faceit/matches") {
-      body.status = "saved";
-    } else if (body.details && typeof body.details === "object") {
-      (body.details as Record<string, unknown>).saved = true;
-    }
+    // Recent copies are served as live data; older ones (or after a failed live read) are marked saved.
+    const old = degraded || Date.now() - object.uploaded.getTime() > 30 * 60000;
+    if (old && pathname === "/api/faceit/matches") body.status = "saved";
+    if (old && body.details && typeof body.details === "object") (body.details as Record<string, unknown>).saved = true;
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-cs2-fallback": "last-good" } });
   } catch {
     return null;
