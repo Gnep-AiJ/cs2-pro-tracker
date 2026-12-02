@@ -64,7 +64,7 @@ test("tiered API and browser caches preserve fast repeat visits", async () => {
   assert.match(component, /NEWS_CLIENT_TTL = 12 \* 60 \* 60_000/);
   assert.match(worker, /caches\.default/);
   assert.match(worker, /url\.pathname === "\/api\/overview" \? "v17a"/);
-  assert.match(worker, /url\.pathname === "\/api\/news" \? "v22-news"/);
+  assert.match(worker, /url\.pathname === "\/api\/news" \? "v22b-news"/);
   assert.match(worker, /url\.pathname === "\/api\/live" \? "v16d"/);
   assert.match(component, /cs2:news:v17b/);
   assert.match(worker, /!\/\\bno-store\\b\/i\.test\(cacheControl\)/);
