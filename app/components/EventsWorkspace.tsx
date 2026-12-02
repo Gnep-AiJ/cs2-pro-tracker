@@ -57,6 +57,7 @@ export default function EventsWorkspace() {
   const pending=resource.loading&&resource.data===firstData;
   const searchBox=<label className="field"><Search size={16}/><input type="search" value={query} maxLength={40} onChange={e=>setQuery(e.target.value)} placeholder={t('Find a team','搜索战队')} aria-label={t('Search','搜索')}/>{query&&<button type="button" aria-label={t('Clear search','清空搜索')} onClick={()=>setQuery('')}><X size={14}/></button>}</label>;
   const teams=[...new Set(feed.details.players.map(p=>p.team))];
+  const teamLogos=new Map(feed.details.matches.flatMap(m=>m.teams).filter(team=>team.logo).map(team=>[team.name.toLowerCase(),team.logo!] as [string,string]));
   return <div className="shell sec-events"><SiteHeader activeHref="/matches" onRefresh={resource.refresh} refreshing={resource.loading} refreshLabel={t('Refresh events','刷新赛事')}/><main className="page">
     <div className="head">
       <div className="ev-head">{pending?<span className="ev-logo"><Trophy size={24}/></span>:<EventLogo key={event.id} event={event}/>}<div className="head-title"><h1>{pending?t('Events','赛事'):event.name}</h1>
@@ -74,7 +75,7 @@ export default function EventsWorkspace() {
         </section>
         {(hasPerformance||canCompare)&&<div className="toolbar">{hasPerformance&&<button type="button" className="btn tint-gold" aria-haspopup="dialog" onClick={()=>switchSection('rankings')}><BarChart3 size={16}/>{t('Player stats','选手数据')}</button>}{canCompare&&<button type="button" className="btn tint-blue" aria-haspopup="dialog" onClick={()=>switchSection('compare')}><ArrowDownUp size={16}/>{t('Compare','对比')}</button>}</div>}
       </div>
-      <aside className="rail"><ValveStandings compact onOpen={()=>setValveOpen(true)}/></aside>
+      <aside className="rail"><ValveStandings compact onOpen={()=>setValveOpen(true)} logos={teamLogos}/></aside>
     </div>
     <p className="foot"><span>{event.provider||'HLTV'}</span><a href={event.sourceUrl} target="_blank" rel="noreferrer">{t('Event page','赛事页面')}<ArrowUpRight size={12}/></a>{feed.details.statsObservedAt&&<span>Ensigame {date(feed.details.statsObservedAt,true)}</span>}{event.statsUrl&&<a href={event.statsUrl} target="_blank" rel="noreferrer">Ensigame<ArrowUpRight size={12}/></a>}</p>
     <Modal open={valveOpen} onClose={()=>setValveOpen(false)} title={t('Valve ranking','Valve 战队排名')} id="valve-title" className="dialog-sm">{valveOpen&&<ValveStandings/>}</Modal>
