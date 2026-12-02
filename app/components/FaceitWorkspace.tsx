@@ -67,6 +67,9 @@ function Featured({ match, onOpen }: { match: FaceitMatch; onOpen: () => void })
 export default function FaceitWorkspace({ initialTool = null }: { initialTool?: Tool }) {
   const { t } = useLanguage(), date = useDate();
   const resource = useResource<MatchFeed>('/api/faceit/matches', initial), feed = resource.data || initial;
+  // Until the first live response arrives, show placeholders instead of the bundled snapshot.
+  const [firstData] = useState(initial);
+  const pending = resource.loading && resource.data === firstData;
   const [query, setQuery] = useState(''), [playerId, setPlayerId] = useState(''), [order, setOrder] = useState('recent'), [limit, setLimit] = useState(8);
   const [tool, setTool] = useState<Tool>(initialTool), [matchId, setMatchId] = useState<string | null>(null);
   useEffect(() => {
@@ -115,25 +118,25 @@ export default function FaceitWorkspace({ initialTool = null }: { initialTool?: 
   const avatar = (p: { avatar: string | null; display: string }) => p.avatar ? <Image className="ava" src={p.avatar} alt="" width={28} height={28} unoptimized /> : <span className="ava ava-mono">{p.display.slice(0, 1)}</span>;
   return <div className="shell sec-faceit"><SiteHeader activeHref="/faceit" onRefresh={resource.refresh} refreshing={resource.loading} refreshLabel={t('Refresh matches', '刷新对局')} /><main className="page">
     <div className="head">
-      <div className="head-title"><h1>{t('FACEIT matches', 'FACEIT 对局')}</h1><div className="head-meta" role="status"><span><i className={`dot ${saved ? 'is-saved' : ''}`} />{resource.loading ? t('Updating', '更新中') : saved ? t('Saved', '历史记录') : feed.status === 'partial' ? t('Partial', '部分更新') : t('Live feed', '实时')}</span><time>{date(feed.observedAt, true)}</time><span>{feed.coverage.returned} {t('pros tracked', '名职业选手')}</span></div></div>
+      <div className="head-title"><h1>{t('FACEIT matches', 'FACEIT 对局')}</h1><div className="head-meta" role="status">{pending ? <span><i className="dot is-saved" />{t('Loading', '读取中')}</span> : <><span><i className={`dot ${saved ? 'is-saved' : ''}`} />{resource.loading ? t('Updating', '更新中') : saved ? t('Saved', '历史记录') : feed.status === 'partial' ? t('Partial', '部分更新') : t('Live feed', '实时')}</span><time>{date(feed.observedAt, true)}</time><span>{feed.coverage.returned} {t('pros tracked', '名职业选手')}</span></>}</div></div>
       <div className="head-actions"><button type="button" className="btn tint-gold" onClick={() => openTool('rankings')} aria-haspopup="dialog"><Trophy size={16} />{t('Rankings', '榜单')}</button><button type="button" className="btn tint-blue" onClick={() => openTool('compare')} aria-haspopup="dialog"><GitCompareArrows size={16} />{t('Compare', '对比')}</button><button type="button" className="btn tint-orange" onClick={() => openTool('players')} aria-haspopup="dialog"><UserSearch size={16} />{t('Find player', '查找选手')}</button></div>
     </div>
     {resource.error && <div className="panel"><Notice retry={resource.refresh}>{t('Update failed. Showing saved matches.', '更新失败，显示历史记录。')}</Notice></div>}
     <div className="layout">
       <div className="stack">
-        {featured && <Featured match={featured} onOpen={() => openMatch(featured.id)} />}
+        {pending ? <div className="sk-feature" aria-hidden="true" /> : featured && <Featured match={featured} onOpen={() => openMatch(featured.id)} />}
         <section className="panel primary" aria-labelledby="match-stream-title">
           <div className="panel-head"><h2 id="match-stream-title">{t('Recent matches', '近期对局')}<small>{recent.length}</small></h2><div className="seg" role="group" aria-label={t('Match order', '对局排序')}><button type="button" aria-pressed={order === 'recent'} onClick={() => { setOrder('recent'); setLimit(8); }}>{t('Latest', '最新')}</button><button type="button" aria-pressed={order === 'featured'} onClick={() => { setOrder('featured'); setLimit(8); }}>{t('Most pros', '多人同局')}</button></div></div>
           <div className="fx-tools"><label className="field grow"><Search size={16} /><input type="search" value={query} maxLength={60} placeholder={t('Player, team or map', '选手、战队或地图')} aria-label={t('Search matches', '搜索对局')} onChange={e => { setQuery(e.target.value); setLimit(8); }} />{query && <button type="button" aria-label={t('Clear search', '清空搜索')} onClick={() => { setQuery(''); setLimit(8); }}><X size={15} /></button>}</label></div>
           <div className="chip-scroll" role="group" aria-label={t('Filter by player', '按选手筛选')}><button type="button" className="all" aria-pressed={!playerId} onClick={() => { setPlayerId(''); setLimit(8); }}>{t('All', '全部')}</button>{players.map(p => <button type="button" key={p.id} aria-pressed={playerId === p.id} onClick={() => pickPlayer(p.id)}>{avatar(p)}{p.display}</button>)}</div>
-          <div className="rows">{recent.slice(0, limit).map(m => <MatchRow key={m.id} match={m} onOpen={() => openMatch(m.id)} />)}</div>
-          {!matches.length && <div className="empty"><Search size={22} />{t('No matches. Try another name.', '没有对局，换个名字试试。')}</div>}
+          {pending ? <div className="rows" aria-busy="true">{Array.from({ length: 6 }, (_, i) => <div className="sk-row" key={i}><i /><span><b /><b /></span><b /></div>)}</div> : <div className="rows">{recent.slice(0, limit).map(m => <MatchRow key={m.id} match={m} onOpen={() => openMatch(m.id)} />)}</div>}
+          {!pending && !matches.length && <div className="empty"><Search size={22} />{t('No matches. Try another name.', '没有对局，换个名字试试。')}</div>}
           {recent.length > limit && <button type="button" className="more" onClick={() => setLimit(n => n + 10)}>{t('Show more', '加载更多')}<ChevronDown size={16} /></button>}
         </section>
       </div>
       <aside className="rail rail-players">
         <section className="panel" aria-labelledby="player-rail-title"><div className="panel-head"><h2 id="player-rail-title">{t('Players', '选手')}<small>{players.length}</small></h2>{playerId && <button type="button" className="link" onClick={() => setPlayerId('')}>{t('Clear', '清除')}<X size={13} /></button>}</div>
-          <div className="plist" role="group" aria-label={t('Filter by player', '按选手筛选')}>{players.map(p => <button type="button" className="pitem" key={p.id} aria-pressed={playerId === p.id} onClick={() => pickPlayer(p.id)}>{avatar(p)}<strong>{p.display}</strong><small>{p.count}</small></button>)}</div>
+          <div className="plist" role="group" aria-label={t('Filter by player', '按选手筛选')}>{pending ? Array.from({ length: 8 }, (_, i) => <div className="sk-line" key={i} />) : players.map(p => <button type="button" className="pitem" key={p.id} aria-pressed={playerId === p.id} onClick={() => pickPlayer(p.id)}>{avatar(p)}<strong>{p.display}</strong><small>{p.count}</small></button>)}</div>
         </section>
       </aside>
     </div>

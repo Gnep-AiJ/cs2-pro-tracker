@@ -79,7 +79,13 @@ const worker = {
       && (request.headers.get("accept") || "").includes("text/html");
     const shellCache = typeof caches === "undefined" ? null : caches.default;
     if (cacheableShell && shellCache) {
-      const cacheKey = new Request(`https://cs2pro.internal/page-shell-${env.RELEASE_VERSION || "development"}${url.pathname}`, { method: "GET" });
+      // Render in the visitor's language on the server: ?lang wins, otherwise Accept-Language.
+      // Shells are cached per language so the first paint never flips from English to Chinese.
+      const lang = pageLanguageFor(url, request);
+      const renderUrl = new URL(url);
+      renderUrl.searchParams.set("lang", lang);
+      request = new Request(renderUrl, request);
+      const cacheKey = new Request(`https://cs2pro.internal/page-shell-${env.RELEASE_VERSION || "development"}-${lang}${url.pathname}`, { method: "GET" });
       const cached = await shellCache.match(cacheKey);
       if (cached) {
         const headers = new Headers(cached.headers);
@@ -119,6 +125,14 @@ const worker = {
     return handler.fetch(request, env, ctx);
   },
 };
+
+function pageLanguageFor(url: URL, request: Request): "zh" | "en" {
+  const requested = url.searchParams.get("lang");
+  if (requested === "zh" || requested === "en") return requested;
+  const accepted = (request.headers.get("accept-language") || "").split(",").map(part => part.trim().toLowerCase());
+  const first = accepted.find(part => /^(zh|en)\b/.test(part));
+  return first?.startsWith("zh") || !first ? "zh" : "en";
+}
 
 /*
  * Stale-while-revalidate for API reads. Visitors never wait on an upstream when
