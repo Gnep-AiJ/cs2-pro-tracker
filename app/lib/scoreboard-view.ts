@@ -38,3 +38,38 @@ export function extraScoreMetrics(player: NumericStats): ScoreMetric[] {
   single('pentaKills', '5-kill rounds', '五杀回合');
   return values;
 }
+
+/** FACEIT-room style columns: one stat per column, shown only when at least one player has it. */
+export type RoomColumn = { key: 'kills' | 'assists' | 'deaths' | 'plusMinus' | 'kd' | 'kr' | 'adr' | 'headshotPercent' | 'mvps'; label: string; digits: number; suffix?: string; lowerIsBetter?: boolean };
+const roomColumns: RoomColumn[] = [
+  { key: 'kills', label: 'K', digits: 0 },
+  { key: 'assists', label: 'A', digits: 0 },
+  { key: 'deaths', label: 'D', digits: 0, lowerIsBetter: true },
+  { key: 'plusMinus', label: '+/-', digits: 0 },
+  { key: 'kd', label: 'K/D', digits: 2 },
+  { key: 'kr', label: 'K/R', digits: 2 },
+  { key: 'adr', label: 'ADR', digits: 1 },
+  { key: 'headshotPercent', label: 'HS%', digits: 0, suffix: '%' },
+  { key: 'mvps', label: 'MVP', digits: 0 },
+];
+type RoomStats = NumericStats & { plusMinus?: number | null; mvps?: number | null };
+export function roomStat(player: RoomStats, key: RoomColumn['key']): number | null {
+  if (key === 'plusMinus') {
+    if (known(player.plusMinus)) return player.plusMinus;
+    return known(player.kills) && known(player.deaths) ? player.kills - player.deaths : null;
+  }
+  const value = player[key as keyof RoomStats];
+  return known(value) ? value : null;
+}
+export function roomScoreColumns(players: RoomStats[]) {
+  return roomColumns.filter(column => players.some(player => roomStat(player, column.key) != null));
+}
+/** Best value per column across both teams; ties keep every leader. */
+export function roomLeaders(players: RoomStats[], columns: RoomColumn[]) {
+  const leaders = new Map<RoomColumn['key'], number>();
+  for (const column of columns) {
+    const values = players.map(player => roomStat(player, column.key)).filter(known);
+    if (values.length > 1) leaders.set(column.key, column.lowerIsBetter ? Math.min(...values) : Math.max(...values));
+  }
+  return leaders;
+}
