@@ -11,7 +11,8 @@ export default function Modal({ open, onClose, title, id, children, className = 
     if (open && !element?.open) element?.showModal();
     if (!open && element?.open) element.close();
   }, [open]);
-  return <dialog ref={dialog} className={`arena-dialog ${className}`} aria-labelledby={id} onClose={onClose} onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
-    <div className="arena-dialog-content"><div className="arena-dialog-heading"><h2 id={id}>{title}</h2><button type="button" className="arena-icon-button" aria-label={t('Close', '关闭')} onClick={() => dialog.current?.close()}><X size={20} /></button></div>{open && children}</div>
+  return <dialog ref={dialog} className={`dialog ${className}`} aria-labelledby={id} onClose={onClose} onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+    <div className="dialog-head"><h2 id={id}>{title}</h2><button type="button" className="icon-btn" aria-label={t('Close', '关闭')} onClick={() => dialog.current?.close()}><X size={18} /></button></div>
+    <div className="dialog-body">{open && children}</div>
   </dialog>;
 }

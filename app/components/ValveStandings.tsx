@@ -1,12 +1,25 @@
 "use client";
+import { useState } from 'react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import snapshot from '../data/valve-snapshot.json';
 import { useLanguage } from './LanguageProvider';
 import { useResource, useDate } from './TrackerWorkspace';
 import type { StandingsFeed } from '../lib/tracker-types';
-import { useState } from 'react';
-export default function ValveStandings() {
+
+/** Valve Regional Standings. `compact` renders the top 10 for the side rail. */
+export default function ValveStandings({ compact = false, onOpen }: { compact?: boolean; onOpen?: () => void }) {
   const { t } = useLanguage(), date = useDate();
-  const [limit,setLimit]=useState(20);
-  const resource = useResource<StandingsFeed>('/api/events/standings', snapshot as StandingsFeed), feed = resource.data || snapshot;
-  return <div className="valve-standings"><div className="valve-heading"><div><span>Valve VRS</span><h3>{t('World ranking','全球战队排名')}</h3></div><time>{feed.snapshotDate}</time></div><p className="scope-note">{resource.loading?t('Updating…','更新中…'):feed.stale||resource.error?t('Saved standings','历史积分'):t('Official standings','官方积分')}{feed.updatedAt?' · '+date(feed.updatedAt,true):''}</p><table className="valve-table"><thead><tr><th>#</th><th>{t('Team','战队')}</th><th>{t('Points','积分')}</th></tr></thead><tbody>{feed.items.slice(0,limit).map(team=><tr key={team.rank} className={team.rank<=3?'valve-podium':''}><td>{team.rank}</td><td><a href={team.sourceUrl} target="_blank" rel="noreferrer"><strong>{team.name}</strong></a><small>{team.roster.join(' · ')}</small></td><td><b>{team.points.toLocaleString()}</b></td></tr>)}</tbody></table>{feed.items.length>limit&&<button type="button" className="stream-more" onClick={()=>setLimit(n=>n+20)}>{t('Show more teams','更多战队')}</button>}<a className="arena-text-link" href={feed.sourceUrl} target="_blank" rel="noreferrer">{t('Valve source','Valve 官方来源')}</a></div>;
+  const [limit, setLimit] = useState(30);
+  const resource = useResource<StandingsFeed>('/api/events/standings', snapshot as StandingsFeed), feed = resource.data || snapshot as StandingsFeed;
+  const saved = feed.stale || resource.error;
+  if (compact) return <section className="panel" aria-labelledby="vrs-title">
+    <div className="panel-head"><h2 id="vrs-title">{t('Valve ranking', 'Valve 排名')}</h2><span className="link">{feed.snapshotDate}</span></div>
+    <div className="vrs">{feed.items.slice(0, 10).map(team => <div className={`vrs-row ${team.rank <= 3 ? 'top' : ''}`} key={team.rank}><b>{team.rank}</b><a href={team.sourceUrl} target="_blank" rel="noreferrer">{team.name}</a><span>{team.points.toLocaleString()}</span></div>)}</div>
+    {onOpen && <button type="button" className="more" aria-haspopup="dialog" onClick={onOpen}>{t('Full ranking', '完整排名')}</button>}
+  </section>;
+  return <div className="vrs-full">
+    <p className="foot flush"><span>{saved ? t('Saved standings', '历史排名') : t('Official standings', '官方排名')}</span><span>{feed.snapshotDate}</span>{feed.updatedAt && <span>{t('Checked', '检查于')} {date(feed.updatedAt, true)}</span>}<a href={feed.sourceUrl} target="_blank" rel="noreferrer">Valve<ArrowUpRight size={12} /></a></p>
+    <div className="vrs">{feed.items.slice(0, limit).map(team => <div className={`vrs-row ${team.rank <= 3 ? 'top' : ''}`} key={team.rank}><b>{team.rank}</b><span className="vrs-team"><a href={team.sourceUrl} target="_blank" rel="noreferrer">{team.name}</a><small>{team.roster.join('、')}</small></span><span>{team.points.toLocaleString()}</span></div>)}</div>
+    {feed.items.length > limit && <button type="button" className="more" onClick={() => setLimit(n => n + 30)}>{t('Show more', '加载更多')}<ChevronDown size={15} /></button>}
+  </div>;
 }

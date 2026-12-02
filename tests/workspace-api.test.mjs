@@ -26,7 +26,8 @@ test("event calendar and observations remain available when upstream sources fai
   let writes = 0;
   globalThis.caches = { default: { match: async () => undefined, put: async () => { writes++; } } };
   try {
-    const response = await worker.fetch(new Request("https://cs2pro.test/api/events"), env, context);
+    // Pin the event: the default choice depends on today's date, and only 8244 has saved fixtures.
+    const response = await worker.fetch(new Request("https://cs2pro.test/api/events?event=8244"), env, context);
     assert.equal(response.status, 200);
     const feed = await response.json();
     assert.ok(feed.events.length>=5);

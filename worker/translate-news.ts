@@ -142,7 +142,7 @@ export async function translateNews(response: Response, ai: AiBinding | undefine
 
   try {
     const payload = await response.clone().json() as NewsPayload;
-    const englishSources = new Set(["HLTV", "Dust2.us"]);
+    const englishSources = new Set(["HLTV", "Valve"]);
     const fields = (payload.items || [])
       .filter(item => englishSources.has(item.source || ""))
       .map(item => ({

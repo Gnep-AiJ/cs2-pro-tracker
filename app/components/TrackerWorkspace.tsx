@@ -6,7 +6,6 @@ import Image from "next/image";
 import { ArrowDownUp, ArrowRight, ArrowUpRight, BarChart3, CalendarDays, ChevronDown, CircleDot, Database, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Trophy, X } from "lucide-react";
 import MapBadge from "./MapBadge";
 import SiteHeader from "./SiteHeader";
-import PerformanceChart from "./PerformanceChart";
 import CircuitOverview from "./CircuitOverview";
 import PlayerComparison from "./PlayerComparison";
 import PlayerSearch, { type PlayerCandidate } from "./PlayerSearch";
@@ -45,12 +44,13 @@ export function number(value: number | null | undefined, digits = 1, suffix = ""
 }
 export function useDate() {
   const { language } = useLanguage();
+  // A fixed time zone keeps server and browser output identical (no hydration mismatch).
   return (value: string | null | undefined, withTime = false) => value && Number.isFinite(Date.parse(value))
-    ? new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric", ...(withTime ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}) }).format(new Date(value)) : "—";
+    ? new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : "en-GB", { timeZone: "Asia/Shanghai", month: "short", day: "numeric", ...(withTime ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}) }).format(new Date(value)) : "—";
 }
 export function Notice({ loading, retry, children }: { loading?: boolean; retry?: () => void; children: React.ReactNode }) {
   const { t } = useLanguage();
-  return <div className={`compact-notice ${loading ? "is-loading" : ""}`} role="status">{loading ? <RefreshCw size={16} className="spin" /> : <CircleDot size={16} />}<span>{children}</span>{retry && <button type="button" onClick={retry}>{t("Retry", "重试")} <RefreshCw size={13} /></button>}</div>;
+  return <div className="notice" role="status">{loading ? <RefreshCw size={16} className="spin" /> : <CircleDot size={16} />}<span>{children}</span>{retry && <button type="button" onClick={retry}><RefreshCw size={13} />{t("Retry", "重试")}</button>}</div>;
 }
 
 function Sources({ domain }: { domain: Domain }) {
@@ -122,19 +122,20 @@ function EventsData({ feed, loading, error, query, retry, hasPlayerResults = fal
 export function MatchRows({ player, matches }: { player: PlayerProfile; matches: PlayerSample[] }) {
   const { language, t } = useLanguage();
   const date = useDate();
-  return <div className="sample-matches">{matches.map(match => <Link className={`profile-match-row result-${match.result === 'W' ? 'win' : match.result === 'L' ? 'loss' : 'unknown'}`} key={match.id} href={`/players/${encodeURIComponent(player.nickname)}/matches/${encodeURIComponent(match.id)}?playerId=${encodeURIComponent(player.id)}&lang=${language}`}><b className="history-result">{match.result === 'W' ? t('W','胜') : match.result === 'L' ? t('L','负') : '—'}</b><span className="history-map"><MapBadge map={match.map}/><small>{date(match.playedAt, true)}</small></span><span className="numeric history-score">{match.score || '—'}</span><span>{match.kd!=null&&<><small>K/D</small><b>{number(match.kd, 2)}</b></>}</span><span>{match.adr!=null&&<><small>ADR</small><b>{number(match.adr)}</b></>}</span><ArrowUpRight size={13} /></Link>)}</div>;
+  return <div className="hist">{matches.map(match => { const res = match.result === 'W' ? 'win' : match.result === 'L' ? 'loss' : ''; return <Link key={match.id} href={`/players/${encodeURIComponent(player.nickname)}/matches/${encodeURIComponent(match.id)}?playerId=${encodeURIComponent(player.id)}&lang=${language}`}><b className={`res ${res}`}>{match.result === 'W' ? t('W','胜') : match.result === 'L' ? t('L','负') : '—'}</b><span className="mapcell"><MapBadge map={match.map}/><small>{date(match.playedAt, true)}</small></span><span className="sc">{match.score || '—'}</span><span className="st">{match.kd!=null?number(match.kd, 2):'—'}<small>K/D</small></span><span className="st">{match.adr!=null?number(match.adr):'—'}<small>ADR</small></span><ArrowUpRight size={13} /></Link>; })}</div>;
 }
 
 function InlinePlayer({ nickname }: { nickname: string }) {
   const { language, t } = useLanguage();
   const resource = useResource<{ player: PlayerProfile }>(`/api/players/${encodeURIComponent(nickname)}`);
   const player = resource.data?.player;
-  return <div className="inline-player">{resource.loading ? <Notice loading>{t("Loading stats…", "读取统计…")}</Notice> : resource.error || !player ? <Notice retry={resource.refresh}>{t("Stats unavailable", "统计暂不可用")}</Notice> : <>
-    <div className="inline-metrics">{player.recentSummary.winRate!=null&&<span><small>{t("Win rate", "胜率")}</small><b>{number(player.recentSummary.winRate, 0, "%")}</b></span>}{player.recentPerformance.kd!=null&&<span><small>{t("Average K/D", "平均 K/D")}</small><b>{number(player.recentPerformance.kd, 2)}</b></span>}{player.recentPerformance.adr!=null&&<span><small>ADR</small><b>{number(player.recentPerformance.adr)}</b></span>}<span><small>{t("Matches", "场次")}</small><b>{player.recentPerformance.sampleSize}/{player.recentSummary.sampleSize}</b></span><Link href={`/players/${encodeURIComponent(nickname)}?lang=${language}`}>{t("Profile", "档案")} <ArrowUpRight size={13} /></Link></div>
+  return <div className="fold-body">{resource.loading ? <Notice loading>{t("Loading", "读取中")}</Notice> : resource.error || !player ? <Notice retry={resource.refresh}>{t("Stats unavailable", "统计暂不可用")}</Notice> : <>
+    <dl className="kv">{player.recentSummary.winRate!=null&&<div><dt>{t("Win rate", "胜率")}</dt><dd>{number(player.recentSummary.winRate, 0, "%")}</dd></div>}{player.recentPerformance.kd!=null&&<div><dt>K/D</dt><dd>{number(player.recentPerformance.kd, 2)}</dd></div>}{player.recentPerformance.adr!=null&&<div><dt>ADR</dt><dd>{number(player.recentPerformance.adr)}</dd></div>}</dl>
     <MatchRows player={player} matches={player.recentMatches.slice(0, 3)} />
-    <PerformanceChart matches={player.recentMatches.slice(0, 10)} />
+    <Link className="btn" href={`/players/${encodeURIComponent(nickname)}?lang=${language}`}>{t("Open profile", "查看档案")}<ArrowUpRight size={14} /></Link>
   </>}</div>;
 }
+
 export function FaceitData({ query }: { query: string }) {
   const { language, t } = useLanguage();
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerCandidate | null>(null);
@@ -143,18 +144,12 @@ export function FaceitData({ query }: { query: string }) {
   const resource = useResource<LiveFeed>(`/api/live?team=${encodeURIComponent(team)}`);
   const roster = query ? trackedPlayers.filter(player => `${player.display} ${player.lookup} ${player.team}`.toLowerCase().includes(query.toLowerCase())).slice(0, 20) : topTeams.find(item => item.slug === team)!.members;
   const items = resource.data?.faceit.items || [];
-  const selectedTeam = topTeams.find(item => item.slug === team)!;
   return <>
-    <div className="faceit-individual-search"><PlayerSearch domain="faceit" label={t("Find a player", "查找选手")} selected={selectedPlayer} onSelect={setSelectedPlayer} />{selectedPlayer && <Link className="primary-button" href={`/players/${encodeURIComponent(selectedPlayer.lookup)}?lang=${language}&playerId=${encodeURIComponent(selectedPlayer.id)}`}>{t("Open profile", "查看档案")} <ArrowUpRight size={14} /></Link>}</div>
-    {!query && <div className="team-directory-banner"><span className="team-directory-mark" aria-hidden="true">{selectedTeam.name.split(' ').map(word => word[0]).join('').slice(0,3)}</span><div><small>{t("Team directory", "战队目录")}</small><h3>{selectedTeam.name}</h3><p>{selectedTeam.members.length} {t("listed players", "名收录选手")} · FACEIT</p></div><span className="team-directory-names">{selectedTeam.members.map(p => p.display).join(' / ')}</span></div>}
-
-    <div className="compact-controls"><select value={team} onChange={event => { setTeam(event.target.value); setOpened(null); }} aria-label={t("Team directory", "战队目录")}>{topTeams.map(item => <option value={item.slug} key={item.slug}>{item.name}</option>)}</select><span>{t("Browse by team · search all FACEIT accounts above", "按战队浏览 · 上方可搜索全站 FACEIT 账号")}</span>{resource.loading && <small>{t("Syncing…", "同步中…")}</small>}<button className="icon-button" type="button" onClick={resource.refresh} aria-label={t("Refresh", "刷新")}><RefreshCw size={14} /></button></div>
+    <div className="cmp-pick find"><PlayerSearch domain="faceit" label={t("Any FACEIT player", "任意 FACEIT 选手")} selected={selectedPlayer} onSelect={setSelectedPlayer} /><Link className={`btn btn-primary ${selectedPlayer ? '' : 'is-off'}`} aria-disabled={!selectedPlayer} href={selectedPlayer ? `/players/${encodeURIComponent(selectedPlayer.lookup)}?lang=${language}&playerId=${encodeURIComponent(selectedPlayer.id)}` : '#'}>{t("Open profile", "查看档案")}</Link></div>
+    <div className="toolbar"><select value={team} onChange={event => { setTeam(event.target.value); setOpened(null); }} aria-label={t("Team", "战队")}>{topTeams.map(item => <option value={item.slug} key={item.slug}>{item.name}</option>)}</select>{resource.loading && <span className="link"><RefreshCw size={13} className="spin" />{t("Syncing", "同步中")}</span>}</div>
     {(resource.error || resource.data?.faceit.error) && <Notice retry={resource.refresh}>{t("Live profiles unavailable", "实时资料暂不可用")}</Notice>}
-    <div className="compact-columns player-columns"><span>{t("Player", "选手")}</span><span>ELO</span><span>{t("Recent form", "近况")}</span><span /></div>
-    {roster.map(entry => { const player = items.find(item => item.id === entry.faceitPlayerId); const recent = player?.recentMatches || []; return <details name="tracked-player" className="compact-disclosure compact-player-row" key={entry.display} onToggle={event => { if (event.currentTarget.open) setOpened(entry.lookup); }}><summary><span className="team-identity">{player?.avatar ? <Image className="row-avatar" src={player.avatar} width={34} height={34} alt="" unoptimized referrerPolicy="no-referrer" /> : <span className="directory-avatar" aria-hidden="true">{entry.display.slice(0, 1).toUpperCase()}</span>}<span className="row-identity"><strong>{entry.display}</strong><small>{entry.team}</small></span></span><b className="numeric">{number(player?.elo, 0)}</b><span className="form-dots" aria-label={t("Recent results, newest first", "近期胜负，左侧为最新")}>{recent.slice(0, 5).map(match => <i key={match.id} className={match.result === "W" ? "win" : match.result === "L" ? "loss" : "unknown"}>{match.result || "—"}</i>)}{!recent.length && <small>—</small>}</span><ChevronDown size={14} /></summary>{opened === entry.lookup && <InlinePlayer nickname={entry.lookup} />}</details>; })}
-    {!roster.length && <Notice>{t("No tracked player found", "未找到收录选手")}</Notice>}
-    {query.trim() && <Link className="lookup-link" href={`/players/${encodeURIComponent(query.trim())}?lang=${language}`}><Search size={13} />{t("Look up FACEIT nickname", "查询 FACEIT 昵称")} · {query.trim()} <ArrowUpRight size={13} /></Link>}
-    <p className="scope-note">{t("Recent FACEIT matches", "近期 FACEIT 对局")}</p>
+    <div className="panel">{roster.map(entry => { const player = items.find(item => item.id === entry.faceitPlayerId); const recent = player?.recentMatches || []; return <details name="tracked-player" className="fold" key={entry.display} onToggle={event => { if (event.currentTarget.open) setOpened(entry.lookup); }}><summary>{player?.avatar ? <Image className="ava" src={player.avatar} width={28} height={28} alt="" unoptimized referrerPolicy="no-referrer" /> : <span className="ava ava-mono" aria-hidden="true">{entry.display.slice(0, 1).toUpperCase()}</span>}<span>{entry.display}</span><span className="num elo">{number(player?.elo, 0)}</span><span className="form-dots" aria-label={t("Recent results, newest first", "近期胜负，左侧为最新")}>{recent.slice(0, 5).map(match => <i key={match.id} className={match.result === "W" ? "win" : match.result === "L" ? "loss" : ""}>{match.result === "W" ? t("W", "胜") : match.result === "L" ? t("L", "负") : "—"}</i>)}</span><ChevronDown size={14} /></summary>{opened === entry.lookup && <InlinePlayer nickname={entry.lookup} />}</details>; })}
+    {!roster.length && <Notice>{t("No tracked player found", "未找到收录选手")}</Notice>}</div>
   </>;
 }
 

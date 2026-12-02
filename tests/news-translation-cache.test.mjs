@@ -31,14 +31,18 @@ test("news translation covers every English item before the response is cached",
   const publishedAt = new Date().toUTCString();
   globalThis.fetch = async (input) => {
     const url = String(input);
-    if (url.includes("5eplay.com/api/article")) {
-      return Response.json({ data: { list: [] } });
-    }
     if (url.includes("hltv.org/rss/news")) {
       return new Response(rss("HLTV", 4, publishedAt), { headers: { "content-type": "application/rss+xml" } });
     }
-    if (url.includes("dust2.us/rss")) {
-      return new Response(rss("Dust2", 4, publishedAt), { headers: { "content-type": "application/rss+xml" } });
+    if (url.includes("api.steampowered.com/ISteamNews")) {
+      const date = Math.floor(Date.parse(publishedAt) / 1000);
+      return Response.json({ appnews: { newsitems: Array.from({ length: 4 }, (_, index) => ({
+        gid: `valve-${index + 1}`,
+        title: `Valve CS2 roster update ${index + 1}`,
+        url: `https://store.steampowered.com/news/app/730/view/${index + 1}`,
+        contents: `[p]Counter-Strike 2 update ${index + 1}.[/p]`,
+        date,
+      })) } });
     }
     throw new Error(`Unexpected fetch: ${url}`);
   };

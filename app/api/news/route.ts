@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { topTeams } from "../../data/tracked-players";
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- Chinese news sources use different public payloads. */
+/* eslint-disable @typescript-eslint/no-explicit-any -- news sources use different public payloads. */
 
 export const runtime = "edge";
 
-const FIVE_E_API = "https://csgo.5eplay.com/api/article?page=1&type_id=0&time=0&order_by=0";
 const HLTV_RSS = "https://www.hltv.org/rss/news";
-const DUST2_RSS = "https://www.dust2.us/rss";
+// Official CS2 announcements (patch notes, operations) published by Valve on Steam.
+const VALVE_NEWS = "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=730&count=20&maxlength=0&feeds=steam_community_announcements";
+const STEAM_CLAN_IMAGE = "https://clan.akamai.steamstatic.com/images";
 const FRESH_MS = 12 * 60 * 60_000;
 const STALE_MS = 3 * 24 * 60 * 60_000;
 const CACHE_CONTROL = "public, max-age=43200, s-maxage=43200, stale-while-revalidate=86400";
@@ -16,7 +17,7 @@ type ContentType = "esports" | "roster" | "interview" | "official";
 type NewsCache = { value: any; expiresAt: number; staleUntil: number };
 type NewsResult = { body: any; status: number };
 const newsGlobal = globalThis as typeof globalThis & {
-  __cs2ChineseNewsCacheV16?: NewsCache;
+  __cs2NewsCacheV17?: NewsCache;
   __cs2NewsInflightV2?: Promise<NewsResult>;
 };
 
@@ -94,72 +95,6 @@ async function fetchSource(url: string, accept: string) {
   }
 }
 
-function imageUrl(value: unknown, depth = 0): string | null {
-  if (depth > 3 || value == null) return null;
-  if (typeof value === "string") {
-    const text = value.trim().replace(/\\\//g, "/");
-    if (!text) return null;
-    if ((text.startsWith("{") || text.startsWith("["))) {
-      try { return imageUrl(JSON.parse(text), depth + 1); } catch { return null; }
-    }
-    if (text.startsWith("//")) return `https:${text}`;
-    if (/^https?:\/\//i.test(text)) return text;
-    if (/^\/[^/]/.test(text)) return new URL(text, "https://csgo.5eplay.com/").toString();
-    return null;
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = imageUrl(item, depth + 1);
-      if (found) return found;
-    }
-    return null;
-  }
-  if (typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    for (const key of ["url", "src", "original", "large", "middle", "small", "image", "img", "path"]) {
-      const found = imageUrl(record[key], depth + 1);
-      if (found) return found;
-    }
-    for (const child of Object.values(record)) {
-      const found = imageUrl(child, depth + 1);
-      if (found) return found;
-    }
-  }
-  return null;
-}
-
-function imageFrom(row: any) {
-  for (const key of ["images", "cover", "cover_url", "cover_image", "thumb", "thumbnail", "image", "img"]) {
-    const found = imageUrl(row?.[key]);
-    if (found) return found;
-  }
-  return null;
-}
-
-async function getFiveE() {
-  const payload = await (await fetchSource(FIVE_E_API, "application/json,text/plain,*/*")).json() as any;
-  const rows = Array.isArray(payload?.data?.list) ? payload.data.list : [];
-  return rows.flatMap((row: any, index: number) => {
-    const title = decode(row?.title || "");
-    const published = Number(row?.dateline);
-    const rawLink = typeof row?.jump_link === "string" ? row.jump_link : "";
-    if (!title || !published || !rawLink || !isCounterStrikeArticle(title)) return [];
-    const contentType = classifyContentType(title);
-    return [{
-      id: `5e-${row?.id || published || index}`,
-      title,
-      originalTitle: title,
-      description: excerpt(row?.description || row?.summary || row?.intro || ""),
-      publishedAt: new Date(published * 1000).toISOString(),
-      source: "5EPlay",
-      sourceUrl: new URL(rawLink, "https://csgo.5eplay.com/").toString(),
-      image: imageFrom(row),
-      contentType,
-      category: CONTENT_TYPE_LABELS[contentType],
-    }];
-  });
-}
-
 function xmlValue(block: string, tag: string) {
   const escaped = tag.replace(":", "\\:");
   return decode(block.match(new RegExp(`<${escaped}[^>]*>([\\s\\S]*?)<\\/${escaped}>`, "i"))?.[1] || "");
@@ -190,26 +125,42 @@ async function getHltv() {
   });
 }
 
-async function getDust2() {
-  const xml = await (await fetchSource(DUST2_RSS, "application/rss+xml,application/xml,text/xml,*/*")).text();
-  const entries = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
-  return entries.slice(0, 12).flatMap((entry, index) => {
-    const title = xmlValue(entry, "title");
-    const description = excerpt(xmlValue(entry, "description"), 170);
-    const sourceUrl = xmlValue(entry, "link");
-    const publishedAt = xmlValue(entry, "pubDate");
-    if (!title || !sourceUrl || !publishedAt) return [];
+function steamText(value = "") {
+  return value
+    .replace(/\{STEAM_CLAN_IMAGE\}[^\s\]]*/g, " ")
+    .replace(/\[img\][\s\S]*?\[\/img\]/gi, " ")
+    .replace(/\[url=[^\]]*\]([\s\S]*?)\[\/url\]/gi, "$1")
+    .replace(/\[\/?[a-z0-9*]+(?:=[^\]]*)?\]/gi, " ");
+}
+
+function steamImage(contents = "") {
+  const clan = contents.match(/\{STEAM_CLAN_IMAGE\}(\/[^\s\]"']+\.(?:png|jpe?g|gif|webp))/i)?.[1];
+  if (clan) return `${STEAM_CLAN_IMAGE}${clan}`;
+  const direct = contents.match(/https:\/\/[^\s\]"']+\.(?:png|jpe?g|webp)/i)?.[0];
+  return direct || null;
+}
+
+async function getValve() {
+  const payload = await (await fetchSource(VALVE_NEWS, "application/json")).json() as any;
+  const rows = Array.isArray(payload?.appnews?.newsitems) ? payload.appnews.newsitems : [];
+  return rows.flatMap((row: any) => {
+    const title = decode(row?.title || "");
+    const sourceUrl = typeof row?.url === "string" ? row.url : "";
+    const published = Number(row?.date);
+    if (!title || !sourceUrl || !published) return [];
+    const contents = typeof row?.contents === "string" ? row.contents : "";
+    const description = excerpt(steamText(contents), 170);
     return [{
-      id: `dust2-${xmlValue(entry, "guid") || index}`,
+      id: `valve-${row?.gid || published}`,
       title,
       originalTitle: title,
-      description: description ? `原文摘要：${description}` : "Dust2.us 发布的北美 Counter-Strike 职业资讯。",
-      publishedAt: new Date(publishedAt).toISOString(),
-      source: "Dust2.us",
+      description: description ? `原文摘要：${description}` : "Valve 发布的 CS2 官方公告。",
+      publishedAt: new Date(published * 1000).toISOString(),
+      source: "Valve",
       sourceUrl,
-      image: "https://www.dust2.us/dust2/img/static/dust2logo.png",
-      contentType: classifyContentType(title),
-      category: CONTENT_TYPE_LABELS[classifyContentType(title)],
+      image: steamImage(contents),
+      contentType: "official" as ContentType,
+      category: CONTENT_TYPE_LABELS.official,
     }];
   });
 }
@@ -226,8 +177,7 @@ function seededJitter(seed: string) {
 function qualityScore(item: any, now: number, daySeed: string) {
   const sourceWeight: Record<string, number> = {
     HLTV: 34,
-    "Dust2.us": 30,
-    "5EPlay": 27,
+    Valve: 36,
   };
   const ageDays = Math.max(0, (now - new Date(item.publishedAt).getTime()) / 86_400_000);
   const text = `${item.title} ${item.description}`;
@@ -242,10 +192,10 @@ function qualityScore(item: any, now: number, daySeed: string) {
 
 function balanceTopSources(ranked: any[]) {
   const lead = ranked[0];
-  const chinesePicks = ["5EPlay"]
+  const officialPicks = ["Valve"]
     .map(source => ranked.find(item => item.source === source))
     .filter(Boolean);
-  const priority = [lead, ...chinesePicks].filter((item, index, list) => item && list.findIndex(candidate => candidate.id === item.id) === index);
+  const priority = [lead, ...officialPicks].filter((item, index, list) => item && list.findIndex(candidate => candidate.id === item.id) === index);
   const priorityIds = new Set(priority.map(item => item.id));
   const top: any[] = [...priority];
   const rest: any[] = [];
@@ -277,15 +227,15 @@ function responseBody(items: any[], sourceStatus: Array<{ source: string; ok: bo
 
 export async function GET() {
   const now = Date.now();
-  const cached = newsGlobal.__cs2ChineseNewsCacheV16;
+  const cached = newsGlobal.__cs2NewsCacheV17;
   if (cached && cached.expiresAt > now) {
     return NextResponse.json(cached.value, { headers: { "Cache-Control": CACHE_CONTROL } });
   }
 
   if (newsGlobal.__cs2NewsInflightV2) return newsResponse(await newsGlobal.__cs2NewsInflightV2);
   const pending = (async () => {
-    const results = await Promise.allSettled([getFiveE(), getHltv(), getDust2()]);
-    const names = ["5EPlay", "HLTV", "Dust2.us"];
+    const results = await Promise.allSettled([getHltv(), getValve()]);
+    const names = ["HLTV", "Valve"];
     const sourceStatus = results.map((result, index) => ({ source: names[index], ok: result.status === "fulfilled" && result.value.length > 0 }));
     const cutoff = now - 30 * 24 * 60 * 60_000;
     const daySeed = new Date(now).toISOString().slice(0, 10);
@@ -306,7 +256,7 @@ export async function GET() {
     if (items.length) {
       const failed = sourceStatus.filter(source => !source.ok).map(source => source.source);
       const value = responseBody(items, sourceStatus, failed.length ? `${failed.join("、")} 暂未更新` : null);
-      newsGlobal.__cs2ChineseNewsCacheV16 = { value, expiresAt: now + FRESH_MS, staleUntil: now + STALE_MS };
+      newsGlobal.__cs2NewsCacheV17 = { value, expiresAt: now + FRESH_MS, staleUntil: now + STALE_MS };
       return { body: value, status: 200 };
     }
 
