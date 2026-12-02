@@ -1,6 +1,6 @@
 "use client";
 import { useState } from 'react';
-import Image from 'next/image';
+import { TeamLogo } from './Viz';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import snapshot from '../data/valve-snapshot.json';
 import { useLanguage } from './LanguageProvider';
@@ -8,12 +8,12 @@ import { useResource, useDate } from './TrackerWorkspace';
 import type { StandingsFeed } from '../lib/tracker-types';
 
 /** Valve Regional Standings. `compact` renders the top 10 for the side rail. */
-export default function ValveStandings({ compact = false, onOpen, logos }: { compact?: boolean; onOpen?: () => void; logos?: Map<string, string> }) {
+export default function ValveStandings({ compact = false, onOpen, logos, feed: provided }: { compact?: boolean; onOpen?: () => void; logos?: Map<string, string>; feed?: StandingsFeed }) {
   const { t } = useLanguage(), date = useDate();
   const [limit, setLimit] = useState(30);
-  const resource = useResource<StandingsFeed>('/api/events/standings', snapshot as StandingsFeed), feed = resource.data || snapshot as StandingsFeed;
+  const resource = useResource<StandingsFeed>(provided ? null : '/api/events/standings', snapshot as StandingsFeed), feed = provided || resource.data || snapshot as StandingsFeed;
   const saved = feed.stale || resource.error;
-  const logo = (name: string) => { const src = logos?.get(name.toLowerCase()); return src ? <Image className="vrs-logo" src={src} alt="" width={20} height={20} unoptimized referrerPolicy="no-referrer" /> : <span className="vrs-logo ph" aria-hidden="true">{name.slice(0, 1)}</span>; };
+  const logo = (name: string) => <TeamLogo src={logos?.get(name.toLowerCase())} name={name} />;
   if (compact) return <section className="panel" aria-labelledby="vrs-title">
     <div className="panel-head"><h2 id="vrs-title">{t('Valve ranking', 'Valve 排名')}</h2><span className="link">{feed.snapshotDate}</span></div>
     <div className="vrs">{feed.items.slice(0, 10).map(team => <div className={`vrs-row ${team.rank <= 3 ? 'top' : ''}`} key={team.rank}><b>{team.rank}</b><a href={team.sourceUrl} target="_blank" rel="noreferrer">{logo(team.name)}{team.name}</a><span>{team.points.toLocaleString()}</span></div>)}</div>

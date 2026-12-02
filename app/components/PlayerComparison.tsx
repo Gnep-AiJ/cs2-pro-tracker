@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
-import { ArrowDownUp, ArrowUpRight, ChevronDown } from 'lucide-react';
+import { ArrowDownUp, ArrowUpRight, ChevronDown, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { LevelRing, Radar } from './Viz';
 import PlayerSearch,{type PlayerCandidate} from './PlayerSearch';
@@ -31,6 +31,11 @@ export default function PlayerComparison({domain='faceit',details,initialPlayerI
     if(!valid)return;setLoading(true);setError(false);const ids=selected.map(p=>p!.id);
     try{const players=await Promise.all(selected.map(async p=>{const r=await fetch('/api/players/'+encodeURIComponent(p!.lookup)+'?playerId='+encodeURIComponent(p!.id));if(!r.ok)throw new Error('unavailable');return (await r.json() as {player:PlayerProfile}).player;}));setProfiles(players);setLoadedIds(ids);}catch{setError(true);}finally{setLoading(false);}
   }
+  // Load as soon as two different players are chosen; no extra click.
+  const pairKey=valid?selected.map(p=>p!.id).join('|'):'';
+  useEffect(()=>{if(domain!=='faceit'||!pairKey||pairKey===loadedIds.join('|'))return;const timer=setTimeout(()=>{void compare();},0);return()=>clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[pairKey,domain]);
   const current=valid&&profiles.length===2&&selected.every((p,i)=>p?.id===loadedIds[i]);
   const eventRows=selected.map(p=>details?.players.find(x=>x.id===p?.id));
   const maps=[...new Set(profiles.flatMap(p=>p.recentMatches.flatMap(m=>m.map?[m.map]:[])))].sort();
@@ -64,17 +69,22 @@ export default function PlayerComparison({domain='faceit',details,initialPlayerI
   }
   function radar() {
     const usable=rows.filter(row=>!row.secondary&&row.direction!=='neutral'&&row.values.every(v=>v!=null));
-    return <Radar axes={usable.slice(0,6).map(row=>({label:row.label,a:row.values[0]!,b:row.values[1]!,max:Math.max(...row.values.map(v=>Math.abs(v!)))*1.15||1}))}/>;
+    return <Radar axes={usable.slice(0,6).map(row=>({label:row.label,a:row.values[0]!,b:row.values[1]!,max:Math.max(...row.values.map(v=>Math.abs(v!)))||1}))}/>;
   }
   const picker=(i:number)=><PlayerSearch domain={domain} eventId={details?.id} label={t('Player','选手')+' '+(i+1)} selected={selected[i] || null} onSelect={p=>setSelected(previous=>[i===0?p:previous[0] || null,i===1?p:previous[1] || null])}/>;
-  const side=(i:number)=>{const p=selected[i],avatar=domain==='faceit'&&current?profiles[i].avatar:p?.avatar;return <div className="cmp-side">{avatar?<Image src={avatar} width={72} height={72} alt="" className="ava ava-xl" unoptimized/>:<span className="ava ava-xl ava-mono">{p?.name.slice(0,1)||'?'}</span>}<div><strong>{p?.name || t('Choose player','选择选手')}</strong><small>{domain==='events'?p?.team:'FACEIT'}</small>{domain==='events'?(eventRows[i]?.maps??p?.maps)!=null&&<b>{eventRows[i]?.maps??p?.maps} {t('maps','图')}</b>:current&&profiles[i].elo!=null&&<b className="cmp-elo"><LevelRing level={profiles[i].level} size={22}/>{fmt(profiles[i].elo,0)} ELO</b>}</div></div>;};
+  const side=(i:number)=>{const p=selected[i],profile=domain==='faceit'&&current?profiles[i]:null,avatar=profile?profile.avatar:p?.avatar;const form=profile?profile.recentMatches.slice(0,limit):[];const wins=form.filter(m=>m.result==='W').length;return <div className={`cmp-side ${i?'is-b':'is-a'}`}>
+    {avatar?<Image src={avatar} width={88} height={88} alt="" className="ava ava-xl" unoptimized/>:<span className="ava ava-xl ava-mono">{p?.name.slice(0,1)||'?'}</span>}
+    <div className="cmp-id"><strong>{p?.name || t('Choose player','选择选手')}</strong><small>{p?.team || (domain==='faceit'?'FACEIT':'')}</small>
+      {domain==='events'?(eventRows[i]?.maps??p?.maps)!=null&&<b>{eventRows[i]?.maps??p?.maps} {t('maps','图')}</b>:profile?.elo!=null&&<b className="cmp-elo"><LevelRing level={profile.level} size={24}/>{fmt(profile.elo,0)}<em>ELO</em></b>}
+      {form.length>0&&<span className="cmp-form" aria-label={t('Recent results','近期胜负')}>{form.map(m=><i key={m.id} className={m.result==='W'?'win':m.result==='L'?'loss':''}/>)}<small>{wins}-{form.length-wins}</small></span>}
+    </div></div>;};
   const moreRows=rows.filter(row=>row.secondary);
   return <>
     <div className="cmp-pick">{picker(0)}<button className="icon-btn swap" type="button" aria-label={t('Swap players','交换选手')} onClick={()=>setSelected(([a,b])=>[b,a])}><ArrowDownUp size={16}/></button>{picker(1)}</div>
-    {domain==='faceit'&&<div className="toolbar"><select aria-label={t('Recent matches','近期场次')} value={limit} onChange={e=>setLimit(Number(e.target.value))}>{[5,10,20].map(n=><option key={n} value={n}>{t('Last','最近')} {n} {t('matches','场')}</option>)}</select>{!!maps.length&&<select aria-label={t('Map','地图')} value={activeMap} onChange={e=>setMap(e.target.value)}><option value="all">{t('All maps','全部地图')}</option>{maps.map(m=><option key={m}>{m}</option>)}</select>}<button className="btn btn-primary" type="button" disabled={!valid||loading} onClick={()=>void compare()}>{loading?t('Loading','读取中'):t('Compare','对比')}</button></div>}
+    {domain==='faceit'&&<div className="toolbar"><select aria-label={t('Recent matches','近期场次')} value={limit} onChange={e=>setLimit(Number(e.target.value))}>{[5,10,20].map(n=><option key={n} value={n}>{t('Last','最近')} {n} {t('matches','场')}</option>)}</select>{!!maps.length&&<select aria-label={t('Map','地图')} value={activeMap} onChange={e=>setMap(e.target.value)}><option value="all">{t('All maps','全部地图')}</option>{maps.map(m=><option key={m}>{m}</option>)}</select>}{loading&&<span className="link"><RefreshCw size={13} className="spin"/>{t('Loading','读取中')}</span>}</div>}
     {!valid&&<p className="ps-ctx" role="status">{t('Choose two different players','请选择两名不同选手')}</p>}
     {error&&<p className="ps-ctx" role="status">{t('Could not load players. Try again.','读取失败，请重试。')}</p>}
-    <div className="cmp-head">{side(0)}<span className="cmp-vs">VS</span>{side(1)}</div>
+    <div className={`cmp-head ${loading?'is-loading':''}`}>{side(0)}<span className="cmp-vs">VS</span>{side(1)}</div>
     {(domain==='events'||current)&&rows.length>0&&<div className="cmp-body"><div className="cmp-radar">{radar()}</div>{renderTable(rows.filter(row=>!row.secondary))}</div>}
     {!!moreRows.length&&<details className="fold"><summary>{t('More stats','更多数据')}<ChevronDown size={14}/></summary><div className="fold-body">{renderTable(moreRows)}</div></details>}
     {valid&&(domain==='events'||current)&&!rows.length&&<p className="ps-ctx">{t('No shared data to compare','暂无可对比数据')}</p>}

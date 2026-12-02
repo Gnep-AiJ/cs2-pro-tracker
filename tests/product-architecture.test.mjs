@@ -67,8 +67,10 @@ test("tiered API and browser caches preserve fast repeat visits", async () => {
   assert.match(worker, /url\.pathname === "\/api\/news" \? "v22b-news"/);
   assert.match(worker, /url\.pathname === "\/api\/live" \? "v16d"/);
   assert.match(component, /cs2:news:v17b/);
-  assert.match(worker, /!\/\\bno-store\\b\/i\.test\(cacheControl\)/);
-  assert.match(worker, /cache\.put\(cacheKey, finalResponse\.clone\(\)\)/);
+  // Degraded (no-store) responses are never stored; healthy ones are stored for stale-while-revalidate.
+  assert.match(worker, /\/\\bno-store\\b\/i\.test\(response\.headers\.get\("cache-control"\) \|\| ""\)\) return \{ response, healthy: false \}/);
+  assert.match(worker, /cache\.put\(cacheKey, storedCopy\(response, body\)\)/);
+  assert.match(worker, /ctx\.waitUntil\(job\)/);
   assert.match(worker, /page-shell-\$\{env\.RELEASE_VERSION \|\| "development"\}/);
   assert.match(packager, /createHash\("sha256"\)/);
   assert.match(packager, /process\.env\.CS2_RELEASE_VERSION/);
