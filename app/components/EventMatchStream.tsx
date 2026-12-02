@@ -23,7 +23,13 @@ export default function EventMatchStream({ details, query, search = null }: { de
   const drop = (url: string) => setBroken(previous => new Set(previous).add(url));
   const hm=(value:string|null)=>value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(language==='zh'?'zh-CN':'en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value)):'—';
   const name=(n:string)=>n==='TBA'?t('TBA','待定'):n;
+  const live = all.filter(m => m.status === 'running').slice(0, 3);
   return <>
+    {live.length > 0 && <div className="live-cards">{live.map(m => { const [x, y] = m.teams; return <button type="button" key={m.id} className="live-card" aria-haspopup="dialog" onClick={() => setSelected(m.id)}>
+      <span className="live-tag">{t('Live', '进行中')}</span>
+      <span className="live-duel"><span className="live-team">{x?.logo && !broken.has(x.logo) ? <Image src={x.logo} alt="" width={48} height={48} unoptimized referrerPolicy="no-referrer" onError={() => drop(x.logo!)} /> : <span className="live-ph">{(x?.name || '?').slice(0, 1)}</span>}<em>{name(x?.name || 'TBA')}</em></span><b className="num">{number(x?.score, 0)}<i>:</i>{number(y?.score, 0)}</b><span className="live-team">{y?.logo && !broken.has(y.logo) ? <Image src={y.logo} alt="" width={48} height={48} unoptimized referrerPolicy="no-referrer" onError={() => drop(y.logo!)} /> : <span className="live-ph">{(y?.name || '?').slice(0, 1)}</span>}<em>{name(y?.name || 'TBA')}</em></span></span>
+      <small>{m.bestOf ? `BO${m.bestOf}` : ''} {m.round || ''}</small>
+    </button>; })}</div>}
     <div className="fx-tools">{filters.length>1&&<div className="seg" role="group" aria-label={t('Match status','比赛状态')}>{filters.map(([id, label]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => { setFilter(id); setLimit(8); }}>{label}<small>{id === 'all' ? all.length : all.filter(m => m.status === id).length}</small></button>)}</div>}{search}</div>
     {!rows.length && <div className="empty"><CalendarDays size={22} /><span>{query && !all.length ? t('No team found.', '未找到战队。') : filter === 'scheduled' ? t('Next matchups not announced yet.', '后续对阵尚未公布。') : t('No matches here.', '暂无比赛。')}</span>{all.some(m => m.status === 'finished') && filter !== 'finished' && <button type="button" className="btn" onClick={() => setFilter('finished')}>{t('View results', '查看赛果')}</button>}</div>}
     <div className="rows">{rows.slice(0, limit).map(m => { const [a,b]=m.teams; const done=m.status==='finished'&&a?.score!=null&&b?.score!=null; const aw=done&&a.score!>b.score!, bw=done&&b.score!>a.score!; return <button type="button" className="fx" key={m.id} aria-haspopup="dialog" onClick={() => setSelected(m.id)}>

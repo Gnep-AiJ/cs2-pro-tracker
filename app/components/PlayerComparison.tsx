@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { ArrowDownUp, ArrowUpRight, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
+import { LevelRing, Radar } from './Viz';
 import PlayerSearch,{type PlayerCandidate} from './PlayerSearch';
 import {useLanguage} from './LanguageProvider';
 import {trackedPlayers} from '../data/tracked-players';
@@ -59,10 +60,14 @@ export default function PlayerComparison({domain='faceit',details,initialPlayerI
   ]:[]);
   function renderTable(tableRows:ComparisonRow[]) {
     if(!tableRows.length)return null;
-    return <div className="panel table-wrap"><table className="table cmp-table"><thead><tr><th>{t('Metric','指标')}</th>{selected.map((p,i)=><th key={i}>{p?.name}</th>)}</tr></thead><tbody>{tableRows.map(row=>{const winner=comparisonWinner(row.values,row.direction,row.digits??2);const low=Math.min(0,...row.values.map(v=>v!)),span=Math.max(0.001,Math.max(...row.values.map(v=>v!))-low);return <tr key={row.label}><th>{row.label}</th>{row.values.map((value,i)=>{const baseline=domain==='events'?eventRows[i]?.maps:samples[i]?.matches;return <td key={i} className={winner===i?'lead-'+i:''}><strong>{fmt(value,row.digits??2)}{row.suffix}</strong>{row.counts&&row.counts[i]!==baseline&&<small>{row.counts[i]} {domain==='events'?t('maps','图'):t('matches','场')}</small>}<span className="cmp-bar" aria-hidden="true"><i style={{width:Math.min(100,(value!-low)/span*100)+'%'}}/></span></td>;})}</tr>;})}</tbody></table></div>;
+    return <table className="tug"><tbody>{tableRows.map(row=>{const winner=comparisonWinner(row.values,row.direction,row.digits??2);const top=Math.max(0.0001,...row.values.map(v=>Math.abs(v!)));const cell=(i:number)=>{const value=row.values[i];const baseline=domain==='events'?eventRows[i]?.maps:samples[i]?.matches;return <td key={i} className={`tug-${i?'r':'l'} ${winner===i?'is-lead':''}`}><strong>{fmt(value,row.digits??2)}{row.suffix}</strong>{row.counts&&row.counts[i]!==baseline&&<small>{row.counts[i]} {domain==='events'?t('maps','图'):t('matches','场')}</small>}<span className="tug-bar" aria-hidden="true"><i style={{width:Math.min(100,Math.abs(value!)/top*100)+'%'}}/></span></td>;};return <tr key={row.label}>{cell(0)}<th>{row.label}</th>{cell(1)}</tr>;})}</tbody></table>;
+  }
+  function radar() {
+    const usable=rows.filter(row=>!row.secondary&&row.direction!=='neutral'&&row.values.every(v=>v!=null));
+    return <Radar axes={usable.slice(0,6).map(row=>({label:row.label,a:row.values[0]!,b:row.values[1]!,max:Math.max(...row.values.map(v=>Math.abs(v!)))*1.15||1}))}/>;
   }
   const picker=(i:number)=><PlayerSearch domain={domain} eventId={details?.id} label={t('Player','选手')+' '+(i+1)} selected={selected[i] || null} onSelect={p=>setSelected(previous=>[i===0?p:previous[0] || null,i===1?p:previous[1] || null])}/>;
-  const side=(i:number)=>{const p=selected[i],avatar=domain==='faceit'&&current?profiles[i].avatar:p?.avatar;return <div className="cmp-side">{avatar?<Image src={avatar} width={40} height={40} alt="" className="ava ava-lg" unoptimized/>:<span className="ava ava-lg ava-mono">{p?.name.slice(0,1)||'?'}</span>}<div><strong>{p?.name || t('Choose player','选择选手')}</strong><small>{domain==='events'?p?.team:'FACEIT'}</small>{domain==='events'?(eventRows[i]?.maps??p?.maps)!=null&&<b>{eventRows[i]?.maps??p?.maps} {t('maps','图')}</b>:current&&profiles[i].elo!=null&&<b>{fmt(profiles[i].elo,0)} ELO</b>}</div></div>;};
+  const side=(i:number)=>{const p=selected[i],avatar=domain==='faceit'&&current?profiles[i].avatar:p?.avatar;return <div className="cmp-side">{avatar?<Image src={avatar} width={72} height={72} alt="" className="ava ava-xl" unoptimized/>:<span className="ava ava-xl ava-mono">{p?.name.slice(0,1)||'?'}</span>}<div><strong>{p?.name || t('Choose player','选择选手')}</strong><small>{domain==='events'?p?.team:'FACEIT'}</small>{domain==='events'?(eventRows[i]?.maps??p?.maps)!=null&&<b>{eventRows[i]?.maps??p?.maps} {t('maps','图')}</b>:current&&profiles[i].elo!=null&&<b className="cmp-elo"><LevelRing level={profiles[i].level} size={22}/>{fmt(profiles[i].elo,0)} ELO</b>}</div></div>;};
   const moreRows=rows.filter(row=>row.secondary);
   return <>
     <div className="cmp-pick">{picker(0)}<button className="icon-btn swap" type="button" aria-label={t('Swap players','交换选手')} onClick={()=>setSelected(([a,b])=>[b,a])}><ArrowDownUp size={16}/></button>{picker(1)}</div>
@@ -70,7 +75,7 @@ export default function PlayerComparison({domain='faceit',details,initialPlayerI
     {!valid&&<p className="ps-ctx" role="status">{t('Choose two different players','请选择两名不同选手')}</p>}
     {error&&<p className="ps-ctx" role="status">{t('Could not load players. Try again.','读取失败，请重试。')}</p>}
     <div className="cmp-head">{side(0)}<span className="cmp-vs">VS</span>{side(1)}</div>
-    {renderTable(rows.filter(row=>!row.secondary))}
+    {(domain==='events'||current)&&rows.length>0&&<div className="cmp-body"><div className="cmp-radar">{radar()}</div>{renderTable(rows.filter(row=>!row.secondary))}</div>}
     {!!moreRows.length&&<details className="fold"><summary>{t('More stats','更多数据')}<ChevronDown size={14}/></summary><div className="fold-body">{renderTable(moreRows)}</div></details>}
     {valid&&(domain==='events'||current)&&!rows.length&&<p className="ps-ctx">{t('No shared data to compare','暂无可对比数据')}</p>}
     {domain==='events'?details?.statsObservedAt&&<p className="foot"><span>{details.statsObservedAt.slice(0,10)}</span>{details.statsUrl&&<a href={details.statsUrl} target="_blank" rel="noreferrer">Ensigame <ArrowUpRight size={12}/></a>}</p>:current&&<p className="foot">{samples.map((sample,i)=><span key={i}>{profiles[i].nickname} {sample.matches} {t('matches','场')}</span>)}{profiles.map(p=><Link key={p.id} href={'/players/'+encodeURIComponent(p.faceitNickname)+'?lang='+language+'&playerId='+encodeURIComponent(p.id)}>{p.nickname} {t('profile','档案')} <ArrowUpRight size={12}/></Link>)}</p>}

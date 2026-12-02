@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { ArrowUpRight, ChevronDown, ChevronRight, GitCompareArrows, Search, Trophy, UserSearch, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, GitCompareArrows, Search, Trophy, UserSearch, X } from 'lucide-react';
 import MapBadge, { mapLabel } from './MapBadge';
 import SiteHeader from './SiteHeader';
 import { useLanguage } from './LanguageProvider';
@@ -18,17 +18,35 @@ const initial = savedMatchFeed(snapshot as LabFeed);
 type Tool = 'rankings' | 'compare' | 'players' | null;
 const teamName = (name: string | null | undefined) => (name || '').replace(/^team_/, '');
 
-function Avatars({ match, max = 4 }: { match: FaceitMatch; max?: number }) {
-  return <span className="ava-stack">{match.tracked.slice(0, max).map(p => p.avatar ? <Image key={p.id} className="ava" src={p.avatar} alt="" width={24} height={24} unoptimized /> : <span key={p.id} className="ava ava-mono">{p.display.slice(0, 1)}</span>)}</span>;
+function Face({ p, size = 24 }: { p: { avatar: string | null; display?: string; nickname?: string }; size?: number }) {
+  const label = (p.display || p.nickname || '?').slice(0, 1);
+  return p.avatar ? <Image className="ava" src={p.avatar} alt="" width={size} height={size} unoptimized style={{ width: size, height: size }} /> : <span className="ava ava-mono" style={{ width: size, height: size }}>{label}</span>;
 }
-function Who({ match }: { match: FaceitMatch }) {
-  const names = match.tracked.map(p => p.display);
-  return <span className="who"><Avatars match={match} /><span>{names.slice(0, 3).join('、')}{names.length > 3 ? ` +${names.length - 3}` : ''}</span></span>;
+function Roster({ players, max = 5 }: { players: FaceitMatch['tracked']; max?: number }) {
+  return <span className="ava-stack roster">{players.slice(0, max).map(p => <span key={p.id} className={p.tracked ? 'is-pro' : ''} title={p.display || p.nickname}><Face p={p} size={22} /></span>)}</span>;
 }
-function Duel({ match }: { match: FaceitMatch }) {
+/** Which side the first tracked pro played on, and whether that side won. */
+function proSide(match: FaceitMatch) {
+  const ids = new Set(match.tracked.map(p => p.id));
+  const index = match.teams.findIndex(team => team.players?.some(p => ids.has(p.id)));
   const [a, b] = match.teams;
-  if (match.teams.length !== 2 || !a?.name || !b?.name) return null;
-  return <span className="duel"><span className="a">{teamName(a.name)}</span><b className="num">{number(a.score, 0)}<i>:</i>{number(b.score, 0)}</b><span className="b">{teamName(b.name)}</span></span>;
+  if (index < 0 || a?.score == null || b?.score == null || a.score === b.score) return { index, result: null as 'W' | 'L' | null };
+  const won = index === 0 ? a.score > b.score : b.score > a.score;
+  return { index, result: won ? 'W' as const : 'L' as const };
+}
+function MatchRow({ match, onOpen }: { match: FaceitMatch; onOpen: () => void }) {
+  const { t } = useLanguage(), date = useDate();
+  const pro = match.tracked[0];
+  const { result } = proSide(match);
+  const [a, b] = match.teams;
+  const kd = pro?.kills != null && pro?.deaths ? pro.kills / pro.deaths : null;
+  return <button type="button" className={`mrow ${result === 'W' ? 'is-win' : result === 'L' ? 'is-loss' : ''}`} aria-haspopup="dialog" onClick={onOpen}>
+    <span className="mrow-pro">{pro && <Face p={pro} size={40} />}<span><strong>{match.tracked.map(p => p.display).join('、')}</strong><small>{result ? <b className={`res ${result === 'W' ? 'win' : 'loss'}`}>{result === 'W' ? t('W', '胜') : t('L', '负')}</b> : null}<MapBadge map={match.map} /></small></span></span>
+    <span className="mrow-score">{a && b && a.name && b.name ? <><span className="mrow-team a"><Roster players={a.players || []} /><em>{teamName(a.name)}</em></span><b className="num">{number(a.score, 0)}<i>:</i>{number(b.score, 0)}</b><span className="mrow-team b"><em>{teamName(b.name)}</em><Roster players={b.players || []} /></span></> : <span className="mrow-team"><em>{match.competition || 'FACEIT'}</em></span>}</span>
+    <span className="mrow-stat">{kd != null ? <><b className={kd >= 1 ? 'up' : 'down'}>{kd.toFixed(2)}</b><small>K/D</small></> : pro?.adr != null ? <><b>{pro.adr.toFixed(0)}</b><small>ADR</small></> : null}</span>
+    <span className="mrow-time"><b>{date(match.playedAt, true)}</b><small>{match.competition || 'FACEIT'}</small></span>
+    <ChevronRight size={16} />
+  </button>;
 }
 function Featured({ match, onOpen }: { match: FaceitMatch; onOpen: () => void }) {
   const { t } = useLanguage(), date = useDate();
@@ -39,11 +57,11 @@ function Featured({ match, onOpen }: { match: FaceitMatch; onOpen: () => void })
     <span className="feature-ghost" aria-hidden="true">{mapLabel(match.map)}</span>
     <span className="feature-top"><span className="faceit-tag">{t('Featured', '精选对局')}</span><MapBadge map={match.map} /><span>{match.competition || 'FACEIT'}</span><time>{date(match.playedAt, true)}</time></span>
     {scored ? <span className="scoreline">
-      <span className="side side-a"><strong>{teamName(a.name)}</strong></span>
+      <span className="side side-a"><strong>{teamName(a.name)}</strong><Roster players={a.players || []} /></span>
       <span className="score num"><span className={aLost ? 'lost' : ''}>{number(a.score, 0)}</span><i>:</i><span className={bLost ? 'lost' : ''}>{number(b.score, 0)}</span></span>
-      <span className="side side-b"><strong>{teamName(b.name)}</strong></span>
+      <span className="side side-b"><strong>{teamName(b.name)}</strong><Roster players={b.players || []} /></span>
     </span> : <span className="scoreline"><span className="side side-a"><strong>{match.tracked.map(p => p.display).join('、')}</strong></span></span>}
-    <span className="feature-bottom"><Avatars match={match} max={6} /><span className="names">{match.tracked.map(p => <span key={p.id}>{p.display}</span>)}</span><span className="go">{t('Scoreboard', '记分板')}<ChevronRight size={15} /></span></span>
+    <span className="feature-bottom"><span className="names">{match.tracked.map(p => <span key={p.id} className="pro-chip"><Face p={p} size={26} />{p.display}{p.kills != null && p.deaths != null && <small className="num">{p.kills}-{p.deaths}</small>}</span>)}</span><span className="go">{t('Scoreboard', '记分板')}<ChevronRight size={15} /></span></span>
   </button>;
 }
 export default function FaceitWorkspace({ initialTool = null }: { initialTool?: Tool }) {
@@ -108,7 +126,7 @@ export default function FaceitWorkspace({ initialTool = null }: { initialTool?: 
           <div className="panel-head"><h2 id="match-stream-title">{t('Recent matches', '近期对局')}<small>{recent.length}</small></h2><div className="seg" role="group" aria-label={t('Match order', '对局排序')}><button type="button" aria-pressed={order === 'recent'} onClick={() => { setOrder('recent'); setLimit(8); }}>{t('Latest', '最新')}</button><button type="button" aria-pressed={order === 'featured'} onClick={() => { setOrder('featured'); setLimit(8); }}>{t('Most pros', '多人同局')}</button></div></div>
           <div className="fx-tools"><label className="field grow"><Search size={16} /><input type="search" value={query} maxLength={60} placeholder={t('Player, team or map', '选手、战队或地图')} aria-label={t('Search matches', '搜索对局')} onChange={e => { setQuery(e.target.value); setLimit(8); }} />{query && <button type="button" aria-label={t('Clear search', '清空搜索')} onClick={() => { setQuery(''); setLimit(8); }}><X size={15} /></button>}</label></div>
           <div className="chip-scroll" role="group" aria-label={t('Filter by player', '按选手筛选')}><button type="button" className="all" aria-pressed={!playerId} onClick={() => { setPlayerId(''); setLimit(8); }}>{t('All', '全部')}</button>{players.map(p => <button type="button" key={p.id} aria-pressed={playerId === p.id} onClick={() => pickPlayer(p.id)}>{avatar(p)}{p.display}</button>)}</div>
-          <div className="rows">{recent.slice(0, limit).map(m => <button type="button" className="row" aria-haspopup="dialog" key={m.id} onClick={() => openMatch(m.id)}><MapBadge map={m.map} /><span className="row-teams"><Duel match={m} /><Who match={m} /></span><span className="row-meta"><b>{date(m.playedAt, true)}</b><span>{m.status === 'FINISHED' ? t('Finished', '已结束') : t('Recorded', '已记录')}</span></span><ChevronRight size={16} /></button>)}</div>
+          <div className="rows">{recent.slice(0, limit).map(m => <MatchRow key={m.id} match={m} onOpen={() => openMatch(m.id)} />)}</div>
           {!matches.length && <div className="empty"><Search size={22} />{t('No matches. Try another name.', '没有对局，换个名字试试。')}</div>}
           {recent.length > limit && <button type="button" className="more" onClick={() => setLimit(n => n + 10)}>{t('Show more', '加载更多')}<ChevronDown size={16} /></button>}
         </section>
@@ -119,7 +137,6 @@ export default function FaceitWorkspace({ initialTool = null }: { initialTool?: 
         </section>
       </aside>
     </div>
-    <p className="foot"><span>FACEIT Data API</span><span>{feed.coverage.returned}/{feed.coverage.requested} {t('accounts', '个账号')}</span><span>{t('Last 10 matches each', '每人最近 10 场')}</span><a href="https://docs.faceit.com/docs/data-api/" target="_blank" rel="noreferrer">{t('Docs', '接口说明')}<ArrowUpRight size={12} /></a></p>
     <Modal open={!!matchId} onClose={() => openMatch(null)} title={t('Match details', '对局详情')} id="match-details-title">{matchId && <MatchScoreboard key={matchId} matchId={matchId} />}</Modal>
     <Modal open={!!tool} onClose={() => openTool(null)} title={title} id="faceit-tool-title">
       {tool === 'rankings' && <FaceitLeaderboard />}

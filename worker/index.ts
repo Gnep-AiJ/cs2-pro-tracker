@@ -118,8 +118,13 @@ const worker = {
       const response = await handler.fetch(request, env, ctx);
       const finalResponse = url.pathname === "/api/news" ? await translateNews(response, env.AI, ctx) : response;
       const cacheControl = finalResponse.headers.get("cache-control") || "";
-      if (finalResponse.ok && !/\bno-store\b/i.test(cacheControl)) {
+      const healthy = finalResponse.ok && !/\bno-store\b/i.test(cacheControl);
+      if (healthy) {
         ctx.waitUntil(cache.put(cacheKey, finalResponse.clone()));
+        if (lastGoodKey(url)) ctx.waitUntil(saveLastGood(env, lastGoodKey(url)!, finalResponse.clone()));
+      } else if (lastGoodKey(url)) {
+        const fallback = await readLastGood(env, lastGoodKey(url)!, url.pathname);
+        if (fallback) return fallback;
       }
       return finalResponse;
     }
@@ -127,5 +132,47 @@ const worker = {
     return handler.fetch(request, env, ctx);
   },
 };
+
+/*
+ * Last known good responses, shared across every Cloudflare location through R2.
+ * Some locations cannot reach an upstream (FACEIT answers some with a bot check;
+ * PandaScore can time out). When a live read degrades, serve the newest real
+ * response another location stored, marked as saved, instead of the bundled
+ * October snapshot.
+ */
+function lastGoodKey(url: URL): string | null {
+  if (url.pathname === "/api/faceit/matches") return "last-good/v1/faceit-matches.json";
+  if (url.pathname === "/api/events" || url.pathname === "/api/events/catalogue") {
+    const event = url.searchParams.get("event") || "default";
+    return /^(?:ps-)?\d{1,8}$|^default$/.test(event) ? `last-good/v1/events-${event}.json` : null;
+  }
+  return null;
+}
+
+async function saveLastGood(env: Env, key: string, response: Response) {
+  if (!env.PRO_DATA) return;
+  try {
+    await env.PRO_DATA.put(key, await response.text(), { httpMetadata: { contentType: "application/json" } });
+  } catch {
+    // Storage is best-effort; the live response is already on its way.
+  }
+}
+
+async function readLastGood(env: Env, key: string, pathname: string): Promise<Response | null> {
+  if (!env.PRO_DATA) return null;
+  try {
+    const object = await env.PRO_DATA.get(key);
+    if (!object) return null;
+    const body = await object.json() as Record<string, unknown>;
+    if (pathname === "/api/faceit/matches") {
+      body.status = "saved";
+    } else if (body.details && typeof body.details === "object") {
+      (body.details as Record<string, unknown>).saved = true;
+    }
+    return new Response(JSON.stringify(body), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-cs2-fallback": "last-good" } });
+  } catch {
+    return null;
+  }
+}
 
 export default worker;

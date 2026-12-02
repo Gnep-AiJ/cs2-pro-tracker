@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowDownUp, ArrowLeft, ArrowUpRight, ChevronDown, RefreshCw, Flag, Globe2 } from "lucide-react";
 import { useState } from "react";
+import { LevelRing } from "./Viz";
 import MapBadge from "./MapBadge";
 import SiteHeader from "./SiteHeader";
 import PerformanceChart from "./PerformanceChart";
@@ -56,7 +57,7 @@ export default function CompactPlayerDetail({ nickname,playerId }: { nickname: s
     <div className="profile">
       <aside className="panel id-card">
         <div className="id-top">{player?.avatar ? <Image unoptimized width={72} height={72} className="ava ava-xl" src={player.avatar} alt="" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = "none"; }} /> : <span className="ava ava-xl ava-mono" aria-hidden="true">{name.slice(0,2).toUpperCase()}</span>}<div><h1>{name}</h1>{player?.team&&<small>{player.team}</small>}{player?.faceitNickname&&player.faceitNickname!==player.nickname&&<small>FACEIT {player.faceitNickname}</small>}</div></div>
-        {hasNumber(player?.elo)&&<div className="id-elo"><strong className="num">{number(player.elo,0)}</strong><span>ELO</span>{player.level!=null&&<span className={'lvl lvl-'+player.level}>{player.level}</span>}</div>}
+        {hasNumber(player?.elo)&&<div className="id-elo"><strong className="num">{number(player.elo,0)}</strong><span>ELO</span><LevelRing level={player.level} size={40}/></div>}
         {(player?.country||player?.ranking.region||hasNumber(player?.ranking.regionPosition))&&<div className="id-tags">{player?.country&&<span className="tag"><Flag size={12}/>{player.country.toUpperCase()}</span>}{player?.ranking.region&&<span className="tag"><Globe2 size={12}/>{player.ranking.region}</span>}{hasNumber(player?.ranking.regionPosition)&&<span className="tag">{t('Region rank','区域排名')} #{number(player.ranking.regionPosition,0)}</span>}</div>}
         <div className="id-actions"><Link className="btn" href={'/faceit?section=compare&scope=public&player='+encodeURIComponent(nickname)+'&lang='+language}><ArrowDownUp size={14} />{t("Compare", "对比")}</Link>{player?<a className="btn" href={'https://www.faceit.com/'+(language === "zh" ? "zh" : "en")+'/players/'+encodeURIComponent(player.faceitNickname)} target="_blank" rel="noreferrer">FACEIT<ArrowUpRight size={13} /></a>:<span/>}</div>
         {resource.data?.updatedAt&&<p className="foot flush"><span>{t('Updated','更新于')} {date(resource.data.updatedAt,true)}</span></p>}
