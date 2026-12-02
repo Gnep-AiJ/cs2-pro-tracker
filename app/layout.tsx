@@ -4,10 +4,11 @@ import LanguageProvider from "./components/LanguageProvider";
 import ContactAccess from "./components/ContactAccess";
 
 // viewport-fit=cover enables safe-area insets on notched phones; user zoom stays allowed.
+// vinext's ViewportHead ignores `viewportFit` but joins `width` verbatim, so the full
+// value is carried there to produce one meta tag:
+// "width=device-width, viewport-fit=cover, initial-scale=1" (vinext adds initial-scale).
 export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
+  width: "device-width, viewport-fit=cover",
   themeColor: "#12171d",
 };
 
