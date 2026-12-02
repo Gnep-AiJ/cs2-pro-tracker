@@ -1102,3 +1102,36 @@ select { border: 0; background-color: rgba(0, 0, 0, .22); border-radius: var(--r
 .gx-team.a .gx-name .vrs-chip { justify-self: end; }
 .rec-team em, .vrs-row a { font: 500 14px var(--sans); color: var(--text); }
 .vrs-row a { min-width: 0; }
+
+/* ============ Multi-device input & safe-area fixes ============ */
+/* iOS Safari zooms into any focused control under 16px and does not zoom back.
+   Touch devices and narrow screens get 16px controls; desktop keeps the compact size. */
+@media (pointer: coarse), (max-width: 720px) {
+  input, select, textarea, .field input { font-size: 16px !important; }
+  .field { min-height: 42px; }
+  select { min-height: 40px; }
+}
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+input[type="search"] { -webkit-appearance: none; appearance: none; }
+button, a, select, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* Safe areas (notch, home indicator, landscape side insets). */
+.topbar-inner { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+.page { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.contact-access { right: max(20px, env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); }
+@media (max-width: 720px) {
+  .topbar-inner { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  .page { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  .contact-access { right: max(14px, env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .dialog { max-height: 92dvh; }
+  .dialog-body { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .ps-list { max-height: 40dvh; }
+}
+/* Hover-only effects should not stick after a tap on touch screens. */
+@media (hover: none) {
+  .row:hover, .fx:hover, .mrow:hover, .news-item:hover, .pitem:hover { background-color: transparent; }
+  .gx:hover { background-color: rgba(255, 255, 255, .025); }
+  .btn:hover { background: rgba(255, 255, 255, .055); }
+  .btn.btn-accent:hover { background: var(--accent); }
+  .btn.btn-primary:hover { background: var(--text); }
+}
+.field { min-width: 0; } .field input { width: 100%; }

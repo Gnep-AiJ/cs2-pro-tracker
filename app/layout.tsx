@@ -1,7 +1,15 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./ui.css";
 import LanguageProvider from "./components/LanguageProvider";
 import ContactAccess from "./components/ContactAccess";
+
+// viewport-fit=cover enables safe-area insets on notched phones; user zoom stays allowed.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#12171d",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://cs2pro.pages.dev"),
