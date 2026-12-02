@@ -11,10 +11,12 @@ const SOURCES=['HLTV','Valve'];
 
 export default function NewsWorkspace(){
  const {t,language}=useLanguage(),date=useDate(),resource=useResource<Feed>('/api/news');
- const [source,setSource]=useState('all'),[limit,setLimit]=useState(15);
+ const [source,setSource]=useState('all'),[limit,setLimit]=useState(15),[broken,setBroken]=useState<Set<string>>(()=>new Set());
+ const hasImage=(item:Item)=>!!item.image&&!broken.has(item.id);
+ const drop=(id:string)=>setBroken(previous=>new Set(previous).add(id));
  const items=(resource.data?.items||[]).filter(item=>SOURCES.includes(item.source));
  const rows=items.filter(item=>source==='all'||item.source===source).sort((a,b)=>(b.publishedAt||'').localeCompare(a.publishedAt||''));
- const lead=rows.find(item=>item.image)||rows[0],rest=rows.filter(item=>item!==lead);
+ const lead=rows.find(hasImage)||rows[0],rest=rows.filter(item=>item!==lead);
  const title=(item:Item)=>language==='en'&&item.originalTitle?item.originalTitle:item.title;
  const summary=(item:Item)=>(item.description||'').replace(/^(?:中文|英文|原文)摘要：/,'');
  const href=(item:Item)=>item.sourceUrl||item.url;
@@ -26,8 +28,8 @@ export default function NewsWorkspace(){
   :resource.error&&!items.length?<div className="panel"><Notice retry={resource.refresh}>{t('News unavailable','动态读取失败')}</Notice></div>
   :!rows.length?<div className="panel empty"><Newspaper size={22}/>{t('No recent articles.','暂无近期动态。')}</div>
   :<div className="stack">
-    {lead&&<article className="panel news-lead">{lead.image&&<Image src={lead.image} width={720} height={405} alt="" unoptimized/>}<div className="news-lead-body">{tag(lead)}<h2><a href={href(lead)} target="_blank" rel="noreferrer">{title(lead)}</a></h2>{summary(lead)&&<p>{summary(lead)}</p>}</div></article>}
-    {!!rest.length&&<section className="panel news-list" aria-label={t('More news','更多动态')}>{rest.slice(0,limit).map(item=><a key={item.id} className={`news-item ${item.image?'':'no-img'}`} href={href(item)} target="_blank" rel="noreferrer"><div><h3>{title(item)}</h3>{tag(item)}</div>{item.image&&<Image src={item.image} width={240} height={136} alt="" unoptimized/>}</a>)}
+    {lead&&<article className={`panel news-lead ${hasImage(lead)?'':'no-img'}`}>{hasImage(lead)&&<Image src={lead.image!} width={720} height={405} alt="" unoptimized referrerPolicy="no-referrer" onError={()=>drop(lead.id)}/>}<div className="news-lead-body">{tag(lead)}<h2><a href={href(lead)} target="_blank" rel="noreferrer">{title(lead)}</a></h2>{summary(lead)&&<p>{summary(lead)}</p>}</div></article>}
+    {!!rest.length&&<section className="panel news-list" aria-label={t('More news','更多动态')}>{rest.slice(0,limit).map(item=><a key={item.id} className={`news-item ${hasImage(item)?'':'no-img'}`} href={href(item)} target="_blank" rel="noreferrer"><div><h3>{title(item)}</h3>{tag(item)}</div>{hasImage(item)&&<Image src={item.image!} width={240} height={136} alt="" unoptimized referrerPolicy="no-referrer" onError={()=>drop(item.id)}/>}</a>)}
      {rest.length>limit&&<button type="button" className="more" onClick={()=>setLimit(n=>n+15)}>{t('Show more','加载更多')}<ChevronDown size={15}/></button>}</section>}
   </div>}
   {resource.data&&<p className="foot"><span>{t('Updated','更新于')} {date(resource.data.updatedAt,true)}</span>{language==='zh'&&<span>英文内容为机器翻译，点开查看原文</span>}</p>}
