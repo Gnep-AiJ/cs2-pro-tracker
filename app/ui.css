@@ -1135,3 +1135,16 @@ button, a, select, input { touch-action: manipulation; -webkit-tap-highlight-col
   .btn.btn-primary:hover { background: var(--text); }
 }
 .field { min-width: 0; } .field input { width: 100%; }
+/* Skeletons shown until the first live response arrives */
+@keyframes sk { 0% { background-position: -320px 0; } 100% { background-position: 320px 0; } }
+.sk-feature, .sk-row b, .sk-row i, .sk-line { background: linear-gradient(90deg, rgba(255, 255, 255, .04) 0, rgba(255, 255, 255, .09) 40%, rgba(255, 255, 255, .04) 80%) 0 0 / 640px 100%; animation: sk 1.4s linear infinite; border-radius: 4px; }
+.sk-feature { height: 208px; border-radius: 8px; }
+.sk-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 120px; align-items: center; gap: 14px; padding: 16px 18px; }
+.sk-row i { width: 40px; height: 40px; border-radius: 50%; }
+.sk-row span { display: grid; gap: 8px; }
+.sk-row span b:first-child { height: 12px; width: 40%; }
+.sk-row span b:last-child { height: 16px; width: 70%; }
+.sk-row > b { height: 14px; }
+.sk-line { height: 18px; margin: 11px 18px; }
+.plist .sk-line { margin: 10px 8px; height: 24px; }
+@media (prefers-reduced-motion: reduce) { .sk-feature, .sk-row b, .sk-row i, .sk-line { animation: none; } }

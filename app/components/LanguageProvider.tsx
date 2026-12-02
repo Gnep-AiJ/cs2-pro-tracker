@@ -6,8 +6,9 @@ import { resolveLanguage } from "../lib/locale";
 
 type LanguageState = { language: Language; setLanguage: (value: Language) => void; t: (english: string, chinese: string) => string };
 const LanguageContext = createContext<LanguageState>({ language: "en", setLanguage: () => {}, t: english => english });
-export default function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, updateLanguage] = useState<Language>("en");
+export default function LanguageProvider({ children, initial }: { children: ReactNode; initial?: Language }) {
+  // `initial` comes from the server (URL ?lang or Accept-Language) so the first paint is already in the right language.
+  const [language, updateLanguage] = useState<Language>(initial ?? "en");
   useEffect(() => {
     const url = new URL(window.location.href);
     const requested = url.searchParams.get("lang");
