@@ -10,5 +10,7 @@ export async function GET(request: Request) {
   if(!id)return NextResponse.json({error:'event_not_found'},{status:404,headers:{'Cache-Control':'no-store'}});
   const feed=await getProEvent(id);
   if(!feed)return NextResponse.json({error:'event_not_found'},{status:404,headers:{'Cache-Control':'no-store'}});
-  return NextResponse.json(feed,{headers:{'Cache-Control':feed.details.saved||feed.saved?'no-store':'public, max-age=30, s-maxage=300'}});
+  // providerPlayers is server-side roster data (~50 KB per event); the browser never reads it.
+  const body={...feed,events:feed.events.map(event=>{const copy={...event};delete copy.providerPlayers;return copy;})};
+  return NextResponse.json(body,{headers:{'Cache-Control':feed.details.saved||feed.saved?'no-store':'public, max-age=30, s-maxage=300'}});
 }

@@ -18,6 +18,9 @@ export default function EventMatchStream({ details, query, search = null }: { de
   if (filters.length > 1 || chosenFilter === 'all') filters.push(['all', t('All', '全部')]);
   const entrants = selected ? selected.teams.map(team => ({ team: team.name, players: details.players.filter(player => player.team.toLowerCase() === team.name.toLowerCase()) })).filter(team => team.players.length) : [];
   const streams = [...(selected?.streams || [])].sort((a,b)=>Number(b.main)-Number(a.main)||Number(b.language===language)-Number(a.language===language)).slice(0,2);
+  // Logo hosts can refuse requests; drop a logo that fails instead of showing a broken frame.
+  const [broken, setBroken] = useState<Set<string>>(() => new Set());
+  const drop = (url: string) => setBroken(previous => new Set(previous).add(url));
   const hm=(value:string|null)=>value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(language==='zh'?'zh-CN':'en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value)):'—';
   const name=(n:string)=>n==='TBA'?t('TBA','待定'):n;
   return <>
@@ -26,9 +29,9 @@ export default function EventMatchStream({ details, query, search = null }: { de
     <div className="rows">{rows.slice(0, limit).map(m => { const [a,b]=m.teams; const done=m.status==='finished'&&a?.score!=null&&b?.score!=null; const aw=done&&a.score!>b.score!, bw=done&&b.score!>a.score!; return <button type="button" className="fx" key={m.id} aria-haspopup="dialog" onClick={() => setSelected(m.id)}>
       <span className="fx-time"><b>{date(m.beginsAt)}</b><small>{hm(m.beginsAt)}{m.bestOf?`  BO${m.bestOf}`:''}</small>{m.round && <small className="stage">{m.round.replace(/:\s*.*\s+vs\.?\s+.*$/i, '')}</small>}</span>
       <span className="fx-duel">
-        <span className={`fx-team a ${bw?'is-loser':''}`}><span>{a?name(a.name):t('TBA','待定')}</span>{a?.logo && <Image src={a.logo} alt="" width={26} height={26} unoptimized />}</span>
+        <span className={`fx-team a ${bw?'is-loser':''}`}><span>{a?name(a.name):t('TBA','待定')}</span>{a?.logo && !broken.has(a.logo) && <Image src={a.logo} alt="" width={26} height={26} unoptimized referrerPolicy="no-referrer" onError={() => drop(a.logo!)} />}</span>
         <span className="fx-mid">{m.status==='scheduled'?<span className="vs">VS</span>:<strong className="num"><span className={bw?'lost':''}>{number(a?.score, 0)}</span><i>:</i><span className={aw?'lost':''}>{number(b?.score, 0)}</span></strong>}{m.status==='running'?<span className="live-tag">{t('Live','进行中')}</span>:m.status==='finished'?<small>{t('Final','完场')}</small>:null}</span>
-        <span className={`fx-team ${aw?'is-loser':''}`}>{b?.logo && <Image src={b.logo} alt="" width={26} height={26} unoptimized />}<span>{b?name(b.name):t('TBA','待定')}</span></span>
+        <span className={`fx-team ${aw?'is-loser':''}`}>{b?.logo && !broken.has(b.logo) && <Image src={b.logo} alt="" width={26} height={26} unoptimized referrerPolicy="no-referrer" onError={() => drop(b.logo!)} />}<span>{b?name(b.name):t('TBA','待定')}</span></span>
       </span><ChevronRight size={16} /></button>; })}</div>
     {rows.length > limit && <button type="button" className="more" onClick={() => setLimit(n => n + 10)}>{t('Show more', '加载更多')}<ChevronDown size={14} /></button>}
     <Modal open={!!selected} onClose={() => setSelected(null)} title={t('Match', '比赛详情')} id="event-match-title">{selected && <>

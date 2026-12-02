@@ -670,3 +670,77 @@ select option { background: var(--panel); color: var(--text); }
 .row > .map { justify-self: start; }
 .news-lead.no-img { grid-template-columns: minmax(0, 1fr); }
 .news-lead.no-img .news-lead-body { padding: 28px; }
+
+/* ============ Detail pass (2026-12-02, user: borders look templated) ============
+   Separation comes from surface contrast, not outlines. No accent top-borders,
+   no outlined buttons by default, smaller radii with a clear hierarchy:
+   surfaces 6px, controls 4px, avatars round. */
+:root { --r-lg: 6px; --r: 4px; --r-sm: 3px; --line-soft: rgba(255, 255, 255, .045); --line: rgba(255, 255, 255, .09); }
+.panel { border: 0; background: var(--panel); }
+.panel.primary, .news-lead, .id-card { border-top: 0; }
+.panel-head { border-bottom-color: var(--line-soft); padding-top: 16px; padding-bottom: 16px; }
+.head-title > h1::before { display: none; }
+.feature { border: 0; }
+.feature:hover { border: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+.feature-bottom { border-top-color: rgba(255, 255, 255, .07); }
+
+/* Buttons: quiet by default, the accent button is the only filled one */
+.btn { border-color: transparent; background: rgba(255, 255, 255, .055); border-radius: var(--r); }
+.btn:hover { background: rgba(255, 255, 255, .09); }
+.btn.tint-gold:hover, .btn.tint-blue:hover, .btn.tint-orange:hover { border-color: transparent; }
+.btn-primary { background: var(--text); color: var(--bg); }
+.icon-btn { border-color: transparent; background: rgba(255, 255, 255, .05); border-radius: var(--r); }
+.lang { border: 0; background: rgba(255, 255, 255, .05); border-radius: var(--r); }
+.lang button { border-radius: 3px; }
+
+/* Segmented controls and inputs sit inset into the surface */
+.seg { border: 0; background: rgba(0, 0, 0, .22); border-radius: var(--r); padding: 3px; }
+.seg button { border-radius: 3px; }
+.seg button[aria-pressed="true"] { box-shadow: none; background: rgba(255, 255, 255, .1); color: #fff; }
+.seg button[aria-pressed="true"] small { color: var(--accent); }
+.field { border: 0; background: rgba(0, 0, 0, .22); border-radius: var(--r); }
+.field:focus-within { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+select { border: 0; background-color: rgba(0, 0, 0, .22); border-radius: var(--r); }
+.fx-tools { border-bottom: 0; padding-top: 14px; padding-bottom: 6px; }
+
+/* Rows: inset hairlines that do not touch the panel edges */
+.row, .fx, .news-item, .vrs-row, .hist a, .fold { border-top: 0; position: relative; }
+.rows > .row + .row::before, .rows > .fx + .fx::before, .news-list > .news-item + .news-item::before, .vrs > .vrs-row + .vrs-row::before, .hist > a + a::before, .panel > .fold + .fold::before, .panel > .rows + .fold::before, .panel > .more + .fold::before {
+  content: ""; position: absolute; top: 0; left: 18px; right: 18px; height: 1px; background: var(--line-soft); }
+.row:hover, .fx:hover, .news-item:hover { background: rgba(255, 255, 255, .03); }
+.more { border-top: 0; }
+.pitem { border-radius: var(--r); }
+.pitem[aria-pressed="true"] { box-shadow: none; background: var(--accent-soft); }
+
+/* Map tags: tint only, no extra bar */
+.map { border-radius: var(--r-sm); padding: 3px 7px; }
+.map i { display: none; }
+
+/* Event facts as plain text separated by space, not boxed chips */
+.ev-facts { gap: 4px 22px; }
+.ev-facts div { padding: 0; background: none; }
+.ev-logo { border: 0; border-radius: var(--r-lg); }
+
+/* Tables and data tiles */
+.table th { border-bottom-color: var(--line-soft); }
+.table td { border-top-color: var(--line-soft); }
+.kv { gap: 0; background: none; border: 0; border-radius: 0; }
+.kv > div { background: none; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+.sb-team { border: 0; background: rgba(0, 0, 0, .16); border-radius: var(--r-lg); }
+.sb-team-head { background: none; border-bottom: 1px solid var(--line-soft); }
+.sb-score, .cmp-head, .rosters div, .maps-list div { background: rgba(0, 0, 0, .18); }
+.sb-maps button { border: 0; background: rgba(255, 255, 255, .05); border-radius: var(--r); }
+.sb-maps button[aria-pressed="true"] { background: rgba(255, 255, 255, .12); }
+.dialog { border: 0; border-radius: 8px; box-shadow: 0 24px 64px rgba(0, 0, 0, .5); }
+.dialog-head { border-bottom-color: var(--line-soft); }
+.dialog-body .fold { border: 0; background: rgba(0, 0, 0, .16); border-radius: var(--r-lg); }
+.ps-list { border: 0; }
+.tag, .lvl, .src b, .feature-top .faceit-tag { border-radius: var(--r-sm); }
+.news-item img, .contact-qr img { border-radius: var(--r); }
+.contact-access { border-radius: 22px; }
+.kv { column-gap: 24px; }
+.btn.btn-accent { background: var(--accent); color: #14110a; }
+.btn.btn-accent:hover { background: color-mix(in srgb, var(--accent) 85%, #fff); }
+.btn.btn-primary { background: var(--text); color: var(--bg); }
+.lang button { white-space: nowrap; }
+@media (max-width: 400px) { .brand-name { display: none; } .brand-mark { width: 28px; height: 28px; } }
