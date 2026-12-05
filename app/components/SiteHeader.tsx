@@ -8,6 +8,7 @@ export const siteNav = [
   { href: "/faceit", label: "FACEIT", english: "FACEIT" },
   { href: "/matches", label: "赛事", english: "Events" },
   { href: "/news", label: "动态", english: "News" },
+  { href: "/community", label: "社区", english: "Community" },
 ];
 
 export function LogoMark({ size = 30 }: { size?: number }) {
